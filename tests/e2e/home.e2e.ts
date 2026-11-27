@@ -1,0 +1,61 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+test.describe("Home page", () => {
+  test("header has logo, links, login and signup", async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto("/");
+    await expect(page.locator("header")).toBeVisible();
+
+    if (!isMobile) {
+      const desktopNav = page.getByRole("navigation", {
+        name: "Main navigation",
+      });
+      await expect(desktopNav.locator("a[href='/pricing']")).toBeVisible();
+      await expect(desktopNav.locator("a[href='/testimonials']")).toBeVisible();
+      await expect(desktopNav.locator("a[href='/about']")).toBeVisible();
+      await expect(desktopNav.locator("a[href='/faq']")).toBeVisible();
+      await expect(
+        page.locator("header a[href='/login']:visible")
+      ).toBeVisible();
+      await expect(
+        page.locator("header a[href='/signup']:visible")
+      ).toBeVisible();
+    } else {
+      const toggle = page.locator("header button[aria-expanded]");
+      await expect(toggle).toBeVisible();
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const mobileNav = page.getByRole("navigation", {
+        name: "Mobile navigation",
+      });
+      await expect(mobileNav.locator("a[href='/pricing']")).toBeVisible();
+    }
+  });
+
+  test("hero section fills screen height and has heading", async ({ page }) => {
+    await page.goto("/");
+    const viewportSize = page.viewportSize();
+    expect(viewportSize).not.toBeNull();
+
+    const hero = page.locator("main");
+    await expect(hero).toBeVisible();
+    const box = await hero.boundingBox();
+    expect(box).not.toBeNull();
+
+    if (box && viewportSize) {
+      expect(box.height).toBeGreaterThanOrEqual(viewportSize.height);
+    }
+
+    const h1 = page.locator("h1");
+    await expect(h1).toHaveText("Ask. Research. Check. All in one place.");
+  });
+
+  test("passes accessibility checks with 0 violations", async ({ page }) => {
+    await page.goto("/");
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+});

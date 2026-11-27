@@ -1,0 +1,140 @@
+.header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--size-header-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-4);
+  background-color: var(--color-bg);
+  border-bottom: var(--size-border-width) solid var(--color-border);
+  z-index: 100;
+}
+
+.logoLink {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-min-target);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-xl);
+  color: var(--color-text);
+}
+
+.logoSvg {
+  display: block;
+}
+
+.desktopNav {
+  display: none;
+}
+
+.desktopAuth {
+  display: none;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-min-target);
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-base);
+  color: var(--color-text);
+}
+
+.loginBtn,
+.signupBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-min-target);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  border: var(--size-border-width) solid var(--color-border);
+}
+
+.loginBtn {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.signupBtn {
+  background-color: var(--color-action-bg);
+  color: var(--color-action-text);
+}
+
+.menuToggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-min-target);
+  height: var(--size-min-target);
+  background: transparent;
+  border: var(--size-border-width) solid var(--color-border);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.mobileDrawer {
+  position: fixed;
+  top: var(--size-header-height);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-6) var(--space-4);
+  gap: var(--space-4);
+  z-index: 99;
+}
+
+.mobileDrawerHidden {
+  display: none;
+}
+
+.mobileAuth {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+@media (min-width: 768px) {
+  .header {
+    padding: 0 var(--space-8);
+  }
+
+  .desktopNav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .desktopAuth {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .menuToggle {
+    display: none;
+  }
+
+  .mobileDrawer {
+    display: none;
+  }
+}

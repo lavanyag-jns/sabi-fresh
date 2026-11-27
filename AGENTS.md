@@ -24,9 +24,9 @@ Machine: Windows, shell PowerShell (BD-1). Use only `pnpm` scripts. Never use ba
 | Tool | Version | Decided by |
 |---|---|---|
 | Node.js, pnpm | 26.x LTS, 11.x; exact versions in `package.json` (`engines`, `packageManager`) | Lavanya 2026-11-18 |
-| TypeScript | 7.0.x; alias `typescript` to `@typescript/typescript6` if typescript-eslint needs it (BD-2) | Lavanya 2026-11-18 |
-| Next.js, React | Next.js 16.2.x, exact patch pinned at install; React as installed | Lavanya; PRD §4.2 |
-| Vitest, Playwright, axe checker, ESLint, Prettier | Vitest 5.x; others: write the installed version here after install | Lavanya 2026-11-18 |
+| TypeScript | 6.0.2 (aliased to @typescript/typescript6 via BD-2) | Lavanya 2026-11-18 |
+| Next.js, React | Next.js 16.2.12; React 19.3.1 | Lavanya; PRD §4.2 |
+| Vitest, Playwright, axe checker, ESLint, Prettier | Vitest 5.1.2, Playwright 1.65.1, axe-core 4.14.1, ESLint 10.15.0, Prettier 3.10.1 | Lavanya 2026-11-18 |
 | Vercel, GitHub Actions | no version | Lavanya 2026-11-18 |
 | Database, SMS, payments, gitleaks, AI models | TBD, ask Lavanya (payments: PRD §5.3 OQ-08; models: PRD §4.2) | open |
 ### Installation (fresh checkout; each step prints the stated result)
@@ -109,4 +109,4 @@ Every piece ends with `docs/agent-reports/<date>-<F-id>-<piece>.md` and the same
 - BD-3: the three added folders in Folder structure. BD-4: branch name `piece/<F-id>-<slug>`; CI is GitHub Actions running `pnpm verify`.
 - BD-5: limits of 40 lines, 300 lines, complexity 10, and a piece of 5 files and 200 changed lines.
 ### Lessons
-(none yet)
+- 2026-11-27: Pinned installed versions in Tech stack: Next.js 16.2.12, React 19.3.1, Vitest 5.1.2, Playwright 1.65.1, axe-core 4.14.1, ESLint 10.15.0, Prettier 3.10.1, TypeScript 6.0.2 via BD-2 alias. Next.js 16 uses direct eslint and tsc6 for typecheck.

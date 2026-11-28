@@ -1,55 +1,79 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const pages = [
-  { route: "/pricing", title: "Pricing | Sabi", heading: "Pricing Plans" },
+const views = [
+  { name: "Pricing", title: "Pricing | Sabi", heading: "Pricing Plans" },
   {
-    route: "/testimonials",
+    name: "Testimonials",
     title: "Testimonials | Sabi",
     heading: "Student Stories",
   },
-  { route: "/about", title: "About | Sabi", heading: "About Sabi" },
-  { route: "/faq", title: "FAQ | Sabi", heading: "Frequently Asked Questions" },
+  { name: "About", title: "About | Sabi", heading: "About Sabi" },
+  { name: "FAQ", title: "FAQ | Sabi", heading: "Frequently Asked Questions" },
 ];
 
-test.describe("Marketing pages", () => {
-  for (const p of pages) {
-    test(`renders ${p.route} with dynamic title and heading`, async ({
-      page,
-    }) => {
-      await page.goto(p.route);
-      await expect(page).toHaveTitle(p.title);
+test.describe("Single-page marketing views on root URL", () => {
+  test("switches views conditionally on root URL with dynamic titles", async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto("/");
+    await expect(page).toHaveTitle("Home | Sabi");
+    expect(page.url()).toMatch(/\/$/);
 
-      const h1 = page.locator("h1");
-      await expect(h1).toHaveText(p.heading);
-      await expect(page.locator("header")).toBeVisible();
-    });
-
-    test(`has navigation links and auth buttons on ${p.route}`, async ({
-      page,
-      isMobile,
-    }) => {
-      await page.goto(p.route);
-
+    for (const v of views) {
       if (!isMobile) {
-        const nav = page.getByRole("navigation", { name: "Main navigation" });
-        await expect(nav.locator("a[href='/pricing']")).toBeVisible();
-        await expect(nav.locator("a[href='/testimonials']")).toBeVisible();
-        await expect(nav.locator("a[href='/about']")).toBeVisible();
-        await expect(nav.locator("a[href='/faq']")).toBeVisible();
-        await expect(
-          page.locator("header a[href='/login']:visible")
-        ).toBeVisible();
-        await expect(
-          page.locator("header a[href='/signup']:visible")
-        ).toBeVisible();
+        const desktopNav = page.getByRole("navigation", {
+          name: "Main navigation",
+        });
+        await desktopNav.getByRole("button", { name: v.name }).click();
+      } else {
+        const toggle = page.locator("header button[aria-expanded]");
+        await toggle.click();
+        const mobileNav = page.getByRole("navigation", {
+          name: "Mobile navigation",
+        });
+        await mobileNav.getByRole("button", { name: v.name }).click();
       }
-    });
 
-    test(`passes accessibility checks on ${p.route}`, async ({ page }) => {
-      await page.goto(p.route);
+      // Verify URL strictly remains root /
+      expect(page.url()).toMatch(/\/$/);
+
+      // Verify dynamic title in head
+      await expect(page).toHaveTitle(v.title);
+
+      // Verify heading
+      await expect(page.locator("h1")).toHaveText(v.heading);
+
+      // Verify accessibility on this view
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);
+
+      // Click "Back to home" button
+      await page.getByRole("button", { name: "Back to home" }).click();
+      expect(page.url()).toMatch(/\/$/);
+      await expect(page).toHaveTitle("Home | Sabi");
+      await expect(page.locator("h1")).toHaveText(
+        "Ask. Research. Check. All in one place."
+      );
+    }
+  });
+
+  test("clicking logo returns to home view and restores title", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const desktopNav = page.getByRole("navigation", {
+      name: "Main navigation",
     });
-  }
+    if (await desktopNav.isVisible()) {
+      await desktopNav.getByRole("button", { name: "Pricing" }).click();
+      await expect(page).toHaveTitle("Pricing | Sabi");
+
+      // Click logo
+      await page.locator("header a[href='/']").click();
+      await expect(page).toHaveTitle("Home | Sabi");
+      expect(page.url()).toMatch(/\/$/);
+    }
+  });
 });

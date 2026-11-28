@@ -62,8 +62,64 @@
   color: var(--color-text);
 }
 
+.marketingMain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: var(--space-6) var(--space-4);
+  background-color: var(--color-bg);
+}
+
+.marketingContent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: var(--size-max-content-width);
+  gap: var(--space-4);
+  margin-top: var(--size-header-height);
+}
+
+.marketingHeading {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-heading);
+}
+
+.marketingDesc {
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  max-width: 600px;
+}
+
+.marketingNote {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+  border: var(--size-border-width) solid var(--color-border);
+  padding: var(--space-3) var(--space-4);
+}
+
+.backBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-min-target);
+  padding: var(--space-2) var(--space-6);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  border: var(--size-border-width) solid var(--color-border);
+  cursor: pointer;
+  margin-top: var(--space-4);
+  font-family: inherit;
+}
+
 @media (min-width: 768px) {
-  .headline {
+  .headline,
+  .marketingHeading {
     font-size: var(--font-size-3xl);
   }
 

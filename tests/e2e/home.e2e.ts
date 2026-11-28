@@ -13,10 +13,18 @@ test.describe("Home page", () => {
       const desktopNav = page.getByRole("navigation", {
         name: "Main navigation",
       });
-      await expect(desktopNav.locator("a[href='/pricing']")).toBeVisible();
-      await expect(desktopNav.locator("a[href='/testimonials']")).toBeVisible();
-      await expect(desktopNav.locator("a[href='/about']")).toBeVisible();
-      await expect(desktopNav.locator("a[href='/faq']")).toBeVisible();
+      await expect(
+        desktopNav.getByRole("button", { name: "Pricing" })
+      ).toBeVisible();
+      await expect(
+        desktopNav.getByRole("button", { name: "Testimonials" })
+      ).toBeVisible();
+      await expect(
+        desktopNav.getByRole("button", { name: "About" })
+      ).toBeVisible();
+      await expect(
+        desktopNav.getByRole("button", { name: "FAQ" })
+      ).toBeVisible();
       await expect(
         page.locator("header a[href='/login']:visible")
       ).toBeVisible();
@@ -35,7 +43,9 @@ test.describe("Home page", () => {
       const mobileNav = page.getByRole("navigation", {
         name: "Mobile navigation",
       });
-      await expect(mobileNav.locator("a[href='/pricing']")).toBeVisible();
+      await expect(
+        mobileNav.getByRole("button", { name: "Pricing" })
+      ).toBeVisible();
     }
   });
 

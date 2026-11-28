@@ -1,0 +1,24 @@
+# Plan: P2 Single-Page Conditional Marketing Views on Root URL
+
+- Feature ID: scaffold-2 (PRD §3.1 marketing shell, PRD §3.4 marketing content)
+- Applicable "Done when" lines:
+  - Marketing views (Pricing, Testimonials, About, FAQ) render conditionally on root URL `/` when user clicks navigation links.
+  - Root URL `/` is maintained at all times during view switching.
+  - `<head>` title dynamically updates to `<View> | Sabi`.
+  - Accessibility check passes with 0 violations across all views.
+  - All text sourced from `src/content/` meeting reading grade <= 8.
+  - Black and white tokens only, zero color literals outside `tokens.css`.
+- Edge cases / Open questions:
+  - User requested strictly root URL displayed at all times (no route transitions).
+  - Fast responsive view switching on mobile drawer and desktop nav.
+- Files to change:
+  - `docs/agent-reports/2026-11-28-scaffold-2-marketing-plan.md` (this plan)
+  - `src/content/marketing.ts` (view keys, titles, back to home string)
+  - `src/components/Header/Header.tsx` (view selection handlers, button semantics)
+  - `src/components/Header/Header.module.css` (button reset, active styles)
+  - `src/app/page.tsx` (server metadata + HomeClient wrapper)
+  - `src/app/HomeClient.tsx` (conditional rendering, document.title sync)
+  - `src/app/page.module.css` (marketing view layout & back button)
+  - `tests/e2e/home.e2e.ts` (test desktop & mobile nav buttons)
+  - `tests/e2e/marketing.e2e.ts` (test view switching on `/` with dynamic title)
+- Paid calls needed: none.

@@ -34,13 +34,23 @@
   display: none;
 }
 
-.navLink {
+.navBtn {
   display: flex;
   align-items: center;
   min-height: var(--size-min-target);
   padding: 0 var(--space-3);
   font-size: var(--font-size-base);
   color: var(--color-text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: none;
+}
+
+.navBtnActive {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .loginBtn,

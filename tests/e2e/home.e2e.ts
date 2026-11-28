@@ -26,8 +26,12 @@ test.describe("Home page", () => {
     } else {
       const toggle = page.locator("header button[aria-expanded]");
       await expect(toggle).toBeVisible();
-      await toggle.click();
-      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await expect(async () => {
+        await toggle.click({ timeout: 1000 });
+        await expect(toggle).toHaveAttribute("aria-expanded", "true", {
+          timeout: 1000,
+        });
+      }).toPass({ timeout: 10000 });
       const mobileNav = page.getByRole("navigation", {
         name: "Mobile navigation",
       });

@@ -77,6 +77,10 @@
   cursor: pointer;
 }
 
+.menuToggle svg {
+  pointer-events: none;
+}
+
 .mobileDrawer {
   position: fixed;
   top: var(--size-header-height);

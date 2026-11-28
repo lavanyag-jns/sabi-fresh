@@ -60,38 +60,6 @@ function AuthButtons({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function MenuToggleButton({
-  isOpen,
-  onToggle,
-}: {
-  isOpen: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={styles.menuToggle}
-      onClick={onToggle}
-      aria-expanded={isOpen}
-      aria-label={isOpen ? navContent.closeMenu : navContent.openMenu}
-    >
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        aria-hidden="true"
-      >
-        <line x1="3" y1="6" x2="21" y2="6" />
-        <line x1="3" y1="12" x2="21" y2="12" />
-        <line x1="3" y1="18" x2="21" y2="18" />
-      </svg>
-    </button>
-  );
-}
-
 function MobileDrawer({
   isOpen,
   onClose,
@@ -126,7 +94,27 @@ export function Header() {
       <div className={styles.desktopAuth}>
         <AuthButtons />
       </div>
-      <MenuToggleButton isOpen={isOpen} onToggle={toggle} />
+      <button
+        type="button"
+        className={styles.menuToggle}
+        onClick={toggle}
+        aria-expanded={isOpen}
+        aria-label={isOpen ? navContent.closeMenu : navContent.openMenu}
+      >
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
       <MobileDrawer isOpen={isOpen} onClose={close} />
     </header>
   );

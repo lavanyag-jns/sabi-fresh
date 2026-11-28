@@ -1,10 +1,47 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { metaContent } from "@/content/meta";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Sabi",
-  description: "AI chat web app for Nigerian university students",
+  metadataBase: new URL("https://sabi.ng"),
+  title: {
+    template: metaContent.titleTemplate,
+    default: metaContent.defaultTitle,
+  },
+  description: metaContent.description,
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  openGraph: {
+    title: metaContent.defaultTitle,
+    description: metaContent.description,
+    url: "https://sabi.ng",
+    siteName: metaContent.siteName,
+    images: [
+      {
+        url: "/og-image.svg",
+        width: 1200,
+        height: 630,
+        alt: metaContent.ogAlt,
+      },
+    ],
+    locale: "en_NG",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: metaContent.defaultTitle,
+    description: metaContent.description,
+    images: ["/og-image.svg"],
+  },
+  alternates: {
+    types: {
+      "text/markdown": "/llms.txt",
+    },
+  },
 };
 
 export default function RootLayout({

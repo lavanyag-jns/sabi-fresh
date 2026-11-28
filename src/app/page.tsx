@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Header } from "@/components/Header/Header";
 import { homeContent } from "@/content/home";
+import { metaContent } from "@/content/meta";
 import styles from "./page.module.css";
+
+export const metadata: Metadata = {
+  title: metaContent.homeTitle,
+};
 
 export default function HomePage() {
   return (

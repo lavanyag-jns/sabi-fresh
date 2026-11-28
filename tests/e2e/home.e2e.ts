@@ -58,4 +58,31 @@ test.describe("Home page", () => {
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });
+
+  test("head contains dynamic title, SEO, opengraph, favicon, and llms.txt", async ({
+    page,
+    request,
+  }) => {
+    await page.goto("/");
+    await expect(page).toHaveTitle("Home | Sabi");
+
+    const iconLink = page.locator('link[rel="icon"]');
+    await expect(iconLink).toHaveAttribute("href", /icon\.svg/);
+
+    const ogTitle = page.locator('meta[property="og:title"]');
+    await expect(ogTitle).toHaveAttribute("content", /Sabi/);
+
+    const ogImage = page.locator('meta[property="og:image"]');
+    await expect(ogImage).toHaveAttribute("content", /og-image\.svg/);
+
+    const llmsLink = page.locator(
+      'link[rel="alternate"][type="text/markdown"]'
+    );
+    await expect(llmsLink).toHaveAttribute("href", /llms\.txt/);
+
+    const res = await request.get("/llms.txt");
+    expect(res.status()).toBe(200);
+    const body = await res.text();
+    expect(body).toContain("# Sabi");
+  });
 });

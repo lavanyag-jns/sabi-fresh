@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#000000" />
+  <rect x="80" y="80" width="1040" height="470" fill="none" stroke="#ffffff" stroke-width="2" />
+  <text x="140" y="260" font-family="system-ui, -apple-system, sans-serif" font-size="120" font-weight="900" fill="#ffffff" letter-spacing="-2">Sabi</text>
+  <line x1="140" y1="310" x2="1060" y2="310" stroke="#ffffff" stroke-width="2" />
+  <text x="140" y="380" font-family="system-ui, -apple-system, sans-serif" font-size="36" font-weight="600" fill="#ffffff">Ask. Research. Check. All in one place.</text>
+  <text x="140" y="440" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="400" fill="#ffffff">AI chat web app for Nigerian university students</text>
+</svg>

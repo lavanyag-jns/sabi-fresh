@@ -1,0 +1,19 @@
+# Sabi
+
+> An AI chat web app for Nigerian undergraduate students to answer academic questions, understand concepts, and do research with sources they can check.
+
+## Overview
+Sabi provides reliable academic assistance tailored for Nigerian university coursework. It emphasizes factual integrity through cited references, scholarly verification, and standard English explanations.
+
+## Core Capabilities
+- Academic Q&A: Clear explanations of university-level topics across humanities, sciences, engineering, and law.
+- Source Verification: Automatic existence and claim-support checks so students never receive fake citations.
+- Exam Preparation: Topic-based study sets and practice questions.
+- High-Performance & Low Data: Optimized mobile-first web interface designed for student mobile data networks.
+
+## Website Structure
+- [Home](https://sabi.ng/): Overview and product introduction
+- [Pricing](https://sabi.ng/pricing): Information on daily free credits and paid plans in Nigerian Naira
+- [Testimonials](https://sabi.ng/testimonials): Feedback from university students across Nigeria
+- [About](https://sabi.ng/about): Mission, background, and academic focus
+- [FAQ](https://sabi.ng/faq): Common inquiries regarding sources, credits, and account access

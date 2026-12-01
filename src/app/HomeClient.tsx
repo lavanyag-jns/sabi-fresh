@@ -13,11 +13,7 @@ function HeroView() {
     <main className={styles.hero}>
       <div className={styles.heroContent}>
         <h1 className={styles.headline}>{homeContent.headline}</h1>
-        <p className={styles.subheadline}>
-          {homeContent.subheadline}
-          <br />
-          {homeContent.subheadlineSecondLine}
-        </p>
+        <p className={styles.subheadline}>{homeContent.subheadline}</p>
         <div className={styles.ctaGroup}>
           <Link href="/signup" className={styles.primaryBtn}>
             {homeContent.primaryCta}

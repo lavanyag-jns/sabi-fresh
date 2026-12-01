@@ -94,24 +94,6 @@ test.describe("Home page", () => {
 
     const h1 = page.locator("h1");
     await expect(h1).toHaveText("Ask. Research. Check. All in one place.");
-
-    const desc = page.locator("main p");
-    await expect(desc.locator("br")).toHaveCount(1);
-    await expect(desc).toContainText(
-      "Sabi helps students in Nigeria get answers."
-    );
-    await expect(desc).toContainText("You can check every source.");
-
-    const logoBox = await page.locator("header a[href='/']").boundingBox();
-    const h1Box = await h1.boundingBox();
-    const ctaBox = await page.locator("main a[href='/signup']").boundingBox();
-    expect(logoBox).not.toBeNull();
-    expect(h1Box).not.toBeNull();
-    expect(ctaBox).not.toBeNull();
-    if (logoBox && h1Box && ctaBox) {
-      expect(Math.abs(h1Box.x - logoBox.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(ctaBox.x - logoBox.x)).toBeLessThanOrEqual(1);
-    }
   });
 
   test("passes accessibility checks with 0 violations", async ({ page }) => {

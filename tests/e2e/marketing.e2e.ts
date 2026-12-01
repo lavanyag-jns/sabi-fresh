@@ -28,7 +28,11 @@ test.describe("Single-page marketing views on root URL", () => {
         });
         const navBtn = desktopNav.getByRole("button", { name: v.name });
         await navBtn.click();
+        await page.mouse.move(0, 0);
+        await expect(navBtn).toHaveAttribute("aria-current", "page");
         await expect(navBtn).toHaveCSS("background-color", "rgb(0, 0, 0)");
+        await expect(navBtn).toHaveCSS("color", "rgb(255, 255, 255)");
+        await expect(navBtn).toHaveCSS("text-decoration-line", "none");
       } else {
         const toggle = page.locator("header button[aria-expanded]");
         await toggle.click();

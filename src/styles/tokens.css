@@ -11,6 +11,8 @@
   --color-action-hover-text: var(--color-black);
   --color-nav-hover-bg: var(--color-black);
   --color-nav-hover-text: var(--color-white);
+  --color-nav-active-bg: var(--color-black);
+  --color-nav-active-text: var(--color-white);
   --color-focus: var(--color-black);
 
   /* Motion */

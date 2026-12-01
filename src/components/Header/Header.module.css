@@ -63,8 +63,9 @@
 }
 
 .navBtnActive {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  background-color: var(--color-nav-active-bg);
+  color: var(--color-nav-active-text);
+  text-decoration: none;
 }
 
 .loginBtn,

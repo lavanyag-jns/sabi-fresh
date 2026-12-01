@@ -119,8 +119,10 @@ test.describe("Single-page marketing views on root URL", () => {
       await expect(page).toHaveTitle(p.title);
       await expect(page.locator("h1")).toHaveText(p.heading);
       await expect(btn).toHaveAttribute("aria-current", "page");
-      await expect(btn).toHaveCSS("background-color", "rgb(0, 0, 0)");
-      await expect(btn).toHaveCSS("color", "rgb(255, 255, 255)");
+      await expect(btn).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(btn).toHaveCSS("color", "rgb(0, 0, 0)");
+      await expect(btn).toHaveCSS("text-decoration-line", "underline");
+      await expect(btn).toHaveCSS("text-decoration-color", "rgb(0, 0, 0)");
 
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);

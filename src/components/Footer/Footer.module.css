@@ -25,22 +25,21 @@
   display: flex;
   align-items: center;
   min-height: var(--size-min-target);
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-2);
   font-size: var(--font-size-sm);
   color: var(--color-text);
-  background-color: var(--color-bg);
+  background-color: transparent;
   border: 0;
   cursor: pointer;
   font-family: inherit;
-  text-decoration: none;
-  transition:
-    background-color var(--transition-nav-hover),
-    color var(--transition-nav-hover);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--transition-fast);
 }
 
 .linkBtn:hover {
-  background-color: var(--color-nav-hover-bg);
-  color: var(--color-nav-hover-text);
+  text-decoration-color: var(--color-text);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -50,9 +49,8 @@
 }
 
 .linkBtnActive {
-  background-color: var(--color-nav-active-bg);
-  color: var(--color-nav-active-text);
-  text-decoration: none;
+  text-decoration-color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
 }
 
 @media (min-width: 768px) {

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 test.describe("Home page", () => {
-  test("header has logo, links, login and signup", async ({
+  test("header has logo, links, and Get Started CTA", async ({
     page,
     isMobile,
   }) => {
@@ -12,6 +12,7 @@ test.describe("Home page", () => {
     await expect(header).toHaveCSS("border-bottom-style", "none");
     await expect(header).toHaveCSS("padding-top", "10px");
     await expect(header).toHaveCSS("padding-bottom", "10px");
+    await expect(header.locator("a[href='/login']")).toHaveCount(0);
 
     if (!isMobile) {
       const desktopNav = page.getByRole("navigation", {
@@ -29,12 +30,9 @@ test.describe("Home page", () => {
       await expect(
         desktopNav.getByRole("button", { name: "FAQ" })
       ).toBeVisible();
-      await expect(
-        page.locator("header a[href='/login']:visible")
-      ).toBeVisible();
-      await expect(
-        page.locator("header a[href='/signup']:visible")
-      ).toBeVisible();
+      const cta = page.locator("header a[href='/signup']:visible");
+      await expect(cta).toBeVisible();
+      await expect(cta).toHaveText("Get Started");
     } else {
       const toggle = page.locator("header button[aria-expanded]");
       await expect(toggle).toBeVisible();
@@ -49,6 +47,9 @@ test.describe("Home page", () => {
       });
       await expect(
         mobileNav.getByRole("button", { name: "Pricing" })
+      ).toBeVisible();
+      await expect(
+        mobileNav.getByRole("link", { name: "Get Started" })
       ).toBeVisible();
     }
   });

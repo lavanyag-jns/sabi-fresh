@@ -80,16 +80,11 @@ function NavButtons({
   );
 }
 
-function AuthButtons({ onNavigate }: { onNavigate?: () => void }) {
+function CtaButton({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <>
-      <Link href="/login" className={styles.loginBtn} onClick={onNavigate}>
-        {navContent.login}
-      </Link>
-      <Link href="/signup" className={styles.signupBtn} onClick={onNavigate}>
-        {navContent.signup}
-      </Link>
-    </>
+    <Link href="/signup" className={styles.ctaBtn} onClick={onNavigate}>
+      {navContent.getStarted}
+    </Link>
   );
 }
 
@@ -147,7 +142,7 @@ function MobileDrawer({
         onAfterSelect={onClose}
       />
       <div className={styles.mobileAuth}>
-        <AuthButtons onNavigate={onClose} />
+        <CtaButton onNavigate={onClose} />
       </div>
     </nav>
   );
@@ -165,7 +160,7 @@ export function Header({ activeView, onSelectView }: HeaderProps = {}) {
         <NavButtons activeView={activeView} onSelectView={onSelectView} />
       </nav>
       <div className={styles.desktopAuth}>
-        <AuthButtons />
+        <CtaButton />
       </div>
       <MenuButton isOpen={isOpen} onToggle={toggle} />
       <MobileDrawer

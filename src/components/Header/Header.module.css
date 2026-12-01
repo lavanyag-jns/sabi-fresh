@@ -67,8 +67,7 @@
   text-decoration: none;
 }
 
-.loginBtn,
-.signupBtn {
+.ctaBtn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -77,14 +76,6 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   border: var(--size-border-width) solid var(--color-border);
-}
-
-.loginBtn {
-  background-color: var(--color-bg);
-  color: var(--color-text);
-}
-
-.signupBtn {
   background-color: var(--color-action-bg);
   color: var(--color-action-text);
 }

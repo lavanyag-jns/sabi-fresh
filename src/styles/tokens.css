@@ -9,7 +9,12 @@
   --color-action-text: var(--color-white);
   --color-action-hover-bg: var(--color-white);
   --color-action-hover-text: var(--color-black);
+  --color-nav-hover-bg: var(--color-black);
+  --color-nav-hover-text: var(--color-white);
   --color-focus: var(--color-black);
+
+  /* Motion */
+  --transition-fast: 150ms ease;
 
   /* Spacing */
   --space-1: 4px;

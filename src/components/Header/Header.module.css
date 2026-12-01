@@ -41,11 +41,25 @@
   padding: 0 var(--space-3);
   font-size: var(--font-size-base);
   color: var(--color-text);
-  background: transparent;
+  background-color: var(--color-bg);
   border: 0;
   cursor: pointer;
   font-family: inherit;
   text-decoration: none;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.navBtn:hover {
+  background-color: var(--color-nav-hover-bg);
+  color: var(--color-nav-hover-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navBtn {
+    transition: none;
+  }
 }
 
 .navBtnActive {

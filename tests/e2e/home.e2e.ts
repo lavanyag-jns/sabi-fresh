@@ -49,6 +49,29 @@ test.describe("Home page", () => {
     }
   });
 
+  test("header nav links change color on hover", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Hover interaction applies to pointer devices");
+    await page.goto("/");
+
+    const desktopNav = page.getByRole("navigation", {
+      name: "Main navigation",
+    });
+    const labels = ["Pricing", "Testimonials", "About", "FAQ"];
+
+    for (const label of labels) {
+      const btn = desktopNav.getByRole("button", { name: label });
+      await expect(btn).toHaveCSS("color", "rgb(0, 0, 0)");
+      await expect(btn).toHaveCSS("background-color", "rgb(255, 255, 255)");
+
+      await btn.hover();
+      await expect(btn).toHaveCSS("color", "rgb(255, 255, 255)");
+      await expect(btn).toHaveCSS("background-color", "rgb(0, 0, 0)");
+    }
+
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
   test("hero section fills screen height and has heading", async ({ page }) => {
     await page.goto("/");
     const viewportSize = page.viewportSize();

@@ -82,4 +82,48 @@ test.describe("Single-page marketing views on root URL", () => {
       expect(page.url()).toMatch(/\/$/);
     }
   });
+
+  test("footer links render legal policy views conditionally on root URL", async ({
+    page,
+  }) => {
+    const policyViews = [
+      {
+        name: "Privacy Policy",
+        title: "Privacy Policy | Sabi",
+        heading: "Privacy Policy",
+      },
+      {
+        name: "Terms & Services",
+        title: "Terms & Services | Sabi",
+        heading: "Terms & Services",
+      },
+      {
+        name: "Refund Policy",
+        title: "Refund Policy | Sabi",
+        heading: "Refund Policy",
+      },
+    ];
+
+    await page.goto("/");
+    const footerNav = page.getByRole("navigation", {
+      name: "Footer navigation",
+    });
+    await expect(footerNav).toBeVisible();
+
+    for (const p of policyViews) {
+      const btn = footerNav.getByRole("button", { name: p.name });
+      await btn.click();
+      await page.mouse.move(0, 0);
+
+      expect(page.url()).toMatch(/\/$/);
+      await expect(page).toHaveTitle(p.title);
+      await expect(page.locator("h1")).toHaveText(p.heading);
+      await expect(btn).toHaveAttribute("aria-current", "page");
+      await expect(btn).toHaveCSS("background-color", "rgb(0, 0, 0)");
+      await expect(btn).toHaveCSS("color", "rgb(255, 255, 255)");
+
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations).toEqual([]);
+    }
+  });
 });

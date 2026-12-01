@@ -2,11 +2,26 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { Footer, type FooterView } from "@/components/Footer/Footer";
 import { Header, type NavView } from "@/components/Header/Header";
 import { homeContent } from "@/content/home";
 import { metaContent } from "@/content/meta";
 import { marketingContent, type MarketingViewKey } from "@/content/marketing";
 import styles from "./page.module.css";
+
+type HomeView = "hero" | MarketingViewKey;
+
+const navViews = new Set<string>([
+  "hero",
+  "pricing",
+  "testimonials",
+  "about",
+  "faq",
+]);
+
+function toNavView(view: HomeView): NavView | undefined {
+  return navViews.has(view) ? (view as NavView) : undefined;
+}
 
 function HeroView() {
   return (
@@ -50,7 +65,7 @@ function SectionView({
 }
 
 export function HomeClient() {
-  const [activeView, setActiveView] = useState<NavView>("hero");
+  const [activeView, setActiveView] = useState<HomeView>("hero");
 
   useEffect(() => {
     if (activeView === "hero") {
@@ -60,9 +75,14 @@ export function HomeClient() {
     }
   }, [activeView]);
 
+  const handleSelectFooterView = (view: FooterView) => {
+    setActiveView(view);
+    window.scrollTo({ top: 0 });
+  };
+
   return (
     <>
-      <Header activeView={activeView} onSelectView={setActiveView} />
+      <Header activeView={toNavView(activeView)} onSelectView={setActiveView} />
       {activeView === "hero" ? (
         <HeroView />
       ) : (
@@ -71,6 +91,7 @@ export function HomeClient() {
           onBack={() => setActiveView("hero")}
         />
       )}
+      <Footer activeView={activeView} onSelectView={handleSelectFooterView} />
     </>
   );
 }

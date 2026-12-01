@@ -113,6 +113,28 @@ test.describe("Home page", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("uses Google Sans font and compact responsive letter-spacing below -0.35px", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const styles = await page.evaluate(() => {
+      const bodyStyle = getComputedStyle(document.body);
+      const h1 = document.querySelector("h1");
+      const h1Style = h1 ? getComputedStyle(h1) : null;
+      return {
+        fontFamily: bodyStyle.fontFamily,
+        bodySpacing: parseFloat(bodyStyle.letterSpacing),
+        h1Spacing: h1Style ? parseFloat(h1Style.letterSpacing) : 0,
+      };
+    });
+
+    expect(styles.fontFamily.toLowerCase()).toContain("google sans");
+    expect(styles.bodySpacing).toBeLessThan(-0.35);
+    expect(styles.h1Spacing).toBeLessThan(-0.35);
+    expect(styles.h1Spacing).toBeLessThanOrEqual(styles.bodySpacing);
+  });
+
   test("head contains dynamic title, SEO, opengraph, favicon, and llms.txt", async ({
     page,
     request,

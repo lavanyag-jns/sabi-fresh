@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
+import { Google_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { metaContent } from "@/content/meta";
 import "./globals.css";
+
+const googleSans = Google_Sans({
+  subsets: ["latin"],
+  weight: "variable",
+  display: "swap",
+  variable: "--font-google-sans",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://sabi.ng"),
@@ -50,7 +58,7 @@ export default function RootLayout({
   children: ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={googleSans.variable}>
       <body>{children}</body>
     </html>
   );

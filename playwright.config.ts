@@ -9,7 +9,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: "line",
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: "http://127.0.0.1:3001",
     trace: "on-first-retry",
   },
   projects: [
@@ -28,8 +28,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev -H 127.0.0.1 -p 3000",
-    url: "http://127.0.0.1:3000",
+    command: "pnpm exec next start -H 127.0.0.1 -p 3001",
+    url: "http://127.0.0.1:3001",
     reuseExistingServer: false,
     timeout: 60000,
   },

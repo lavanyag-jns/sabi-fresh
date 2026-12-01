@@ -47,8 +47,8 @@
   font-family: inherit;
   text-decoration: none;
   transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
+    background-color var(--transition-nav-hover),
+    color var(--transition-nav-hover);
 }
 
 .navBtn:hover {

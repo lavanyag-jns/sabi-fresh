@@ -26,7 +26,9 @@ test.describe("Single-page marketing views on root URL", () => {
         const desktopNav = page.getByRole("navigation", {
           name: "Main navigation",
         });
-        await desktopNav.getByRole("button", { name: v.name }).click();
+        const navBtn = desktopNav.getByRole("button", { name: v.name });
+        await navBtn.click();
+        await expect(navBtn).toHaveCSS("background-color", "rgb(0, 0, 0)");
       } else {
         const toggle = page.locator("header button[aria-expanded]");
         await toggle.click();

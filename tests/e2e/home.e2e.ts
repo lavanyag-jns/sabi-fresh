@@ -60,6 +60,7 @@ test.describe("Home page", () => {
 
     for (const label of labels) {
       const btn = desktopNav.getByRole("button", { name: label });
+      await expect(btn).toHaveCSS("transition-duration", "1s, 1s");
       await expect(btn).toHaveCSS("color", "rgb(0, 0, 0)");
       await expect(btn).toHaveCSS("background-color", "rgb(255, 255, 255)");
 

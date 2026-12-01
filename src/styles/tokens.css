@@ -15,6 +15,7 @@
 
   /* Motion */
   --transition-fast: 150ms ease;
+  --transition-nav-hover: 1s ease;
 
   /* Spacing */
   --space-1: 4px;

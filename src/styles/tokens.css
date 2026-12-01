@@ -30,12 +30,13 @@
   --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
+  --space-header-y: 10px;
 
   /* Sizing */
   --size-min-target: 44px;
   --size-border-width: 1px;
   --size-border-focus: 2px;
-  --size-header-height: 64px;
+  --size-header-height: 84px;
   --size-max-content-width: 1200px;
 
   /* Typography */

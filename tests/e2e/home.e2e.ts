@@ -7,7 +7,11 @@ test.describe("Home page", () => {
     isMobile,
   }) => {
     await page.goto("/");
-    await expect(page.locator("header")).toBeVisible();
+    const header = page.locator("header");
+    await expect(header).toBeVisible();
+    await expect(header).toHaveCSS("border-bottom-style", "none");
+    await expect(header).toHaveCSS("padding-top", "10px");
+    await expect(header).toHaveCSS("padding-bottom", "10px");
 
     if (!isMobile) {
       const desktopNav = page.getByRole("navigation", {

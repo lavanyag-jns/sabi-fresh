@@ -1,0 +1,22 @@
+# Plan: Piece 3 — Authentication Pages (`/login` and `/signup`)
+
+- Feature ID: scaffold-3 / F-01 shell (PRD §3.4 S2 Sign-up and login, PRD §4.1 accessibility & responsiveness)
+- Applicable "Done when" lines:
+  - `/login` and `/signup` routes exist with dynamic `<head>` titles (`Login | Sabi`, `Sign up | Sabi`).
+  - Password-less one-time code UI only: phone or email field, one-time code field, send/resend code trigger, and zero password inputs.
+  - `/signup` includes required `"I am 18 or older"` and `"I accept the Terms and Privacy Notice"` checkboxes.
+  - Cross-navigation between `/login`, `/signup`, and `/` (logo) works cleanly.
+  - Pure black-and-white tokens only (`src/styles/tokens.css`), 44px minimum touch targets, Google Sans typography, all copy in `src/content/auth.ts` at reading grade <= 8.
+  - Automated E2E tests in `tests/e2e/auth.e2e.ts` verify fields, dynamic titles, navigation, and 0 axe accessibility violations on 360px and 1920px.
+  - `pnpm verify` exits 0.
+- EC and OQ IDs touched: EC-11 (resend code UI stub), OQ-04 (18+ confirmation checkbox required at sign-up).
+- Files to change:
+  - `docs/agent-reports/2026-12-02-scaffold-3-auth-plan.md`
+  - `src/content/auth.ts`
+  - `src/components/AuthForm/AuthForm.tsx`
+  - `src/components/AuthForm/AuthForm.module.css`
+  - `src/app/login/page.tsx`
+  - `src/app/signup/page.tsx`
+  - `tests/unit/copy-grade.test.ts`
+  - `tests/e2e/auth.e2e.ts`
+- Paid calls needed: none (UI shell only; no SMS, email, or database calls).

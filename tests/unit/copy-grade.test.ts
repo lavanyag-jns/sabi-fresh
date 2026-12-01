@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { homeContent } from "@/content/home";
 import { navContent } from "@/content/nav";
 import { footerContent } from "@/content/footer";
+import { authContent } from "@/content/auth";
 import { metaContent } from "@/content/meta";
 import { marketingContent } from "@/content/marketing";
 import { fleschKincaidGrade } from "../helpers/syllables";
@@ -31,6 +32,7 @@ describe("copy-grade", () => {
     ...homeContent,
     ...navContent,
     ...footerContent,
+    ...authContent,
     ...metaContent,
     ...flattenStrings(marketingContent as Record<string, unknown>),
   };

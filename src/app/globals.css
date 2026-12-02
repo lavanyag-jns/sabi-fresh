@@ -35,7 +35,11 @@ a {
 }
 
 a:focus-visible,
-button:focus-visible {
+button:focus-visible,
+input:focus,
+textarea:focus,
+select:focus {
   outline: var(--size-border-focus) solid var(--color-focus);
   outline-offset: 2px;
+  box-shadow: none;
 }

@@ -17,6 +17,13 @@ test.describe("Authentication pages", () => {
     await expect(contactInput).not.toHaveAttribute("placeholder");
     await expect(codeInput).not.toHaveAttribute("placeholder");
 
+    await contactInput.focus();
+    await expect(contactInput).toHaveCSS("outline-style", "solid");
+    await expect(contactInput).toHaveCSS("outline-width", "2px");
+    await expect(contactInput).toHaveCSS("outline-offset", "2px");
+    await expect(contactInput).toHaveCSS("border-top-width", "1px");
+    await expect(contactInput).toHaveCSS("box-shadow", "none");
+
     await page.getByRole("button", { name: "Send code" }).click();
     await expect(page.getByRole("status")).toContainText("Code sent.");
     await expect(
@@ -44,6 +51,13 @@ test.describe("Authentication pages", () => {
     await expect(codeInput).toBeVisible();
     await expect(contactInput).not.toHaveAttribute("placeholder");
     await expect(codeInput).not.toHaveAttribute("placeholder");
+
+    await contactInput.focus();
+    await expect(contactInput).toHaveCSS("outline-style", "solid");
+    await expect(contactInput).toHaveCSS("outline-width", "2px");
+    await expect(contactInput).toHaveCSS("outline-offset", "2px");
+    await expect(contactInput).toHaveCSS("border-top-width", "1px");
+    await expect(contactInput).toHaveCSS("box-shadow", "none");
     await expect(page.getByLabel("I am 18 or older")).toBeVisible();
     await expect(
       page.getByLabel("I accept the Terms and Privacy Notice")

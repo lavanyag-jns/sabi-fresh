@@ -66,6 +66,12 @@
   color: var(--color-action-text);
 }
 
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .heading {
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-bold);

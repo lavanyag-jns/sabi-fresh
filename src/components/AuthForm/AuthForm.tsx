@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { authContent } from "@/content/auth";
+import { ModeTabs, type AuthMode } from "./ModeTabs";
 import styles from "./AuthForm.module.css";
-
-type AuthMode = "signup" | "login";
 
 function AuthHeader() {
   return (
@@ -18,44 +17,6 @@ function AuthHeader() {
         {authContent.brandLogo}
       </Link>
     </header>
-  );
-}
-
-const modeTabs: Array<{ id: AuthMode; label: string }> = [
-  { id: "signup", label: authContent.signupTab },
-  { id: "login", label: authContent.loginTab },
-];
-
-function ModeTabs({
-  mode,
-  onSelect,
-}: {
-  mode: AuthMode;
-  onSelect: (next: AuthMode) => void;
-}) {
-  return (
-    <div
-      className={styles.tabRow}
-      role="tablist"
-      aria-label={authContent.modeNavAria}
-    >
-      {modeTabs.map((tab) => (
-        <button
-          key={tab.id}
-          type="button"
-          role="tab"
-          aria-selected={mode === tab.id}
-          className={
-            mode === tab.id
-              ? `${styles.tabBtn} ${styles.tabBtnActive}`
-              : styles.tabBtn
-          }
-          onClick={() => onSelect(tab.id)}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -198,7 +159,11 @@ function AuthFormFields({ mode }: { mode: AuthMode }) {
   };
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit}>
+    <form
+      className={styles.form}
+      aria-labelledby="auth-heading"
+      onSubmit={handleSubmit}
+    >
       <ContactField contact={contact} onContactChange={setContact} />
       <CodeField
         code={code}
@@ -207,11 +172,9 @@ function AuthFormFields({ mode }: { mode: AuthMode }) {
         onSendCode={handleSendCode}
       />
       {isSignup ? <SignupChecks /> : null}
-      {notice ? (
-        <p className={styles.notice} role="status">
-          {notice}
-        </p>
-      ) : null}
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {notice ? <p className={styles.notice}>{notice}</p> : null}
+      </div>
       <button type="submit" className={styles.primaryBtn}>
         {isSignup ? authContent.signupSubmit : authContent.loginSubmit}
       </button>
@@ -235,13 +198,20 @@ export function AuthForm() {
       <main className={styles.main}>
         <div className={styles.card}>
           <ModeTabs mode={mode} onSelect={setMode} />
-          <h1 className={styles.heading}>
-            {isSignup ? authContent.signupHeading : authContent.loginHeading}
-          </h1>
-          {!isSignup ? (
-            <p className={styles.subtitle}>{authContent.loginSubtitle}</p>
-          ) : null}
-          <AuthFormFields key={mode} mode={mode} />
+          <div
+            id="auth-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`auth-tab-${mode}`}
+            className={styles.panel}
+          >
+            <h1 id="auth-heading" className={styles.heading}>
+              {isSignup ? authContent.signupHeading : authContent.loginHeading}
+            </h1>
+            {!isSignup ? (
+              <p className={styles.subtitle}>{authContent.loginSubtitle}</p>
+            ) : null}
+            <AuthFormFields key={mode} mode={mode} />
+          </div>
           <AuthSwitch mode={mode} onSwitch={setMode} />
         </div>
       </main>

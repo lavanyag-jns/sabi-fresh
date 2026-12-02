@@ -30,17 +30,38 @@ test.describe("Single authentication page", () => {
       page.getByLabel("I accept the Terms and Privacy Notice")
     ).toBeVisible();
 
+    const signupTab = page.getByRole("tab", { name: "Sign up" });
+    const loginTab = page.getByRole("tab", { name: "Log in" });
+    const tabpanel = page.getByRole("tabpanel");
+    const statusRegion = page.getByRole("status");
+
+    await expect(signupTab).toHaveAttribute("tabindex", "0");
+    await expect(loginTab).toHaveAttribute("tabindex", "-1");
+    await expect(signupTab).toHaveAttribute("aria-controls", "auth-tabpanel");
+    await expect(tabpanel).toHaveAttribute(
+      "aria-labelledby",
+      "auth-tab-signup"
+    );
+    await expect(
+      page.getByRole("form", { name: "Create your Sabi account" })
+    ).toBeVisible();
+    await expect(statusRegion).toBeAttached();
+
     const signupAxe = await new AxeBuilder({ page }).analyze();
     expect(signupAxe.violations).toEqual([]);
 
-    await page.getByRole("tab", { name: "Log in" }).click();
+    await signupTab.focus();
+    await page.keyboard.press("ArrowRight");
     await expect(page).toHaveURL(/\/auth$/);
     await expect(page).toHaveTitle("Login | Sabi");
     await expect(page.locator("h1")).toHaveText("Log in to Sabi");
+    await expect(loginTab).toHaveAttribute("tabindex", "0");
+    await expect(signupTab).toHaveAttribute("tabindex", "-1");
+    await expect(tabpanel).toHaveAttribute("aria-labelledby", "auth-tab-login");
     await expect(page.getByLabel("I am 18 or older")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Send code" }).click();
-    await expect(page.getByRole("status")).toContainText("Code sent.");
+    await expect(statusRegion).toContainText("Code sent.");
     await expect(
       page.getByRole("button", { name: "Resend code" })
     ).toBeVisible();
@@ -48,7 +69,7 @@ test.describe("Single authentication page", () => {
     const loginAxe = await new AxeBuilder({ page }).analyze();
     expect(loginAxe.violations).toEqual([]);
 
-    await page.getByRole("tab", { name: "Sign up" }).click();
+    await signupTab.click();
     await expect(page).toHaveURL(/\/auth$/);
     await expect(page).toHaveTitle("Sign up | Sabi");
   });

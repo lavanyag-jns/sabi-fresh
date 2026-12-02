@@ -16,9 +16,11 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "secrets:scan": "node scripts/secrets-scan.mjs",
+    "db:studio": "prisma studio",
     "verify": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:pins && pnpm test && pnpm test:e2e && pnpm secrets:scan"
   },
   "dependencies": {
+    "@prisma/client": "7.10.1",
     "next": "16.2.12",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -36,11 +38,15 @@
     "eslint": "10.15.0",
     "eslint-config-next": "16.4.6",
     "prettier": "3.10.1",
+    "prisma": "7.10.1",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "5.1.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "esbuild",
+      "prisma",
       "sharp"
     ]
   }

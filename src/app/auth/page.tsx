@@ -6,6 +6,6 @@ export const metadata: Metadata = {
   title: authContent.signupMetaTitle,
 };
 
-export default function SignupPage() {
-  return <AuthForm mode="signup" />;
+export default function AuthPage() {
+  return <AuthForm />;
 }

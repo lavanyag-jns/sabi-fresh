@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { authContent } from "@/content/auth";
 import styles from "./AuthForm.module.css";
 
-interface AuthFormProps {
-  mode: "login" | "signup";
-}
+type AuthMode = "signup" | "login";
 
 function AuthHeader() {
   return (
@@ -20,6 +18,44 @@ function AuthHeader() {
         {authContent.brandLogo}
       </Link>
     </header>
+  );
+}
+
+const modeTabs: Array<{ id: AuthMode; label: string }> = [
+  { id: "signup", label: authContent.signupTab },
+  { id: "login", label: authContent.loginTab },
+];
+
+function ModeTabs({
+  mode,
+  onSelect,
+}: {
+  mode: AuthMode;
+  onSelect: (next: AuthMode) => void;
+}) {
+  return (
+    <div
+      className={styles.tabRow}
+      role="tablist"
+      aria-label={authContent.modeNavAria}
+    >
+      {modeTabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={mode === tab.id}
+          className={
+            mode === tab.id
+              ? `${styles.tabBtn} ${styles.tabBtnActive}`
+              : styles.tabBtn
+          }
+          onClick={() => onSelect(tab.id)}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -53,7 +89,13 @@ function SignupChecks() {
   );
 }
 
-function AuthSwitch({ mode }: { mode: "login" | "signup" }) {
+function AuthSwitch({
+  mode,
+  onSwitch,
+}: {
+  mode: AuthMode;
+  onSwitch: (next: AuthMode) => void;
+}) {
   const isLogin = mode === "login";
   return (
     <p className={styles.switchRow}>
@@ -62,11 +104,15 @@ function AuthSwitch({ mode }: { mode: "login" | "signup" }) {
           ? authContent.switchToSignupPrompt
           : authContent.switchToLoginPrompt}
       </span>{" "}
-      <Link href={isLogin ? "/signup" : "/login"} className={styles.switchLink}>
+      <button
+        type="button"
+        className={styles.switchBtn}
+        onClick={() => onSwitch(isLogin ? "signup" : "login")}
+      >
         {isLogin
           ? authContent.switchToSignupLink
           : authContent.switchToLoginLink}
-      </Link>
+      </button>
     </p>
   );
 }
@@ -135,7 +181,7 @@ function ContactField({
   );
 }
 
-function AuthFormFields({ mode }: AuthFormProps) {
+function AuthFormFields({ mode }: { mode: AuthMode }) {
   const [contact, setContact] = useState("");
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
@@ -173,21 +219,30 @@ function AuthFormFields({ mode }: AuthFormProps) {
   );
 }
 
-export function AuthForm({ mode }: AuthFormProps) {
+export function AuthForm() {
+  const [mode, setMode] = useState<AuthMode>("signup");
   const isSignup = mode === "signup";
+
+  useEffect(() => {
+    document.title = isSignup
+      ? authContent.signupPageTitle
+      : authContent.loginPageTitle;
+  }, [isSignup]);
+
   return (
     <div className={styles.page}>
       <AuthHeader />
       <main className={styles.main}>
         <div className={styles.card}>
+          <ModeTabs mode={mode} onSelect={setMode} />
           <h1 className={styles.heading}>
             {isSignup ? authContent.signupHeading : authContent.loginHeading}
           </h1>
           {!isSignup ? (
             <p className={styles.subtitle}>{authContent.loginSubtitle}</p>
           ) : null}
-          <AuthFormFields mode={mode} />
-          <AuthSwitch mode={mode} />
+          <AuthFormFields key={mode} mode={mode} />
+          <AuthSwitch mode={mode} onSwitch={setMode} />
         </div>
       </main>
     </div>

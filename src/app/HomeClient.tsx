@@ -30,10 +30,10 @@ function HeroView() {
         <h1 className={styles.headline}>{homeContent.headline}</h1>
         <p className={styles.subheadline}>{homeContent.subheadline}</p>
         <div className={styles.ctaGroup}>
-          <Link href="/signup" className={styles.primaryBtn}>
+          <Link href="/auth" className={styles.primaryBtn}>
             {homeContent.primaryCta}
           </Link>
-          <Link href="/login" className={styles.secondaryBtn}>
+          <Link href="/auth" className={styles.secondaryBtn}>
             {homeContent.secondaryCta}
           </Link>
         </div>

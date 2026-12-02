@@ -1,0 +1,22 @@
+# Plan: Single `/auth` Page Rendering All Auth Forms Conditionally
+
+- Feature ID: scaffold-3 / F-01 shell (PRD §3.4 S2)
+- Applicable "Done when" lines:
+  - Separate `/login` and `/signup` routes are removed; a single `/auth` page (`src/app/auth/page.tsx`) renders both Sign up and Log in forms conditionally.
+  - Switching between Sign up and Log in keeps the URL at `/auth` and dynamically updates `<head>` `<title>` (`Sign up | Sabi` / `Login | Sabi`).
+  - Header "Get Started" CTA and Hero auth buttons link to `/auth`.
+  - No placeholders on inputs, outline-only focus styling, pure black-and-white tokens, 0 axe violations on both modes.
+  - `pnpm verify` exits 0.
+- EC and OQ IDs touched: EC-11, OQ-04.
+- Files to change:
+  - `docs/agent-reports/2026-12-02-scaffold-3-single-auth-plan.md`
+  - `deleted`: `src/app/login/page.tsx`, `src/app/signup/page.tsx`
+  - `src/app/auth/page.tsx`
+  - `src/content/auth.ts`
+  - `src/components/AuthForm/AuthForm.tsx`
+  - `src/components/AuthForm/AuthForm.module.css`
+  - `src/components/Header/Header.tsx`
+  - `src/app/HomeClient.tsx`
+  - `tests/e2e/home.e2e.ts`
+  - `tests/e2e/auth.e2e.ts`
+- Paid calls needed: none.

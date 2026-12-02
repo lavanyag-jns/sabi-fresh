@@ -82,7 +82,7 @@ function NavButtons({
 
 function CtaButton({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <Link href="/signup" className={styles.ctaBtn} onClick={onNavigate}>
+    <Link href="/auth" className={styles.ctaBtn} onClick={onNavigate}>
       {navContent.getStarted}
     </Link>
   );

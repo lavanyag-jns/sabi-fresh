@@ -41,6 +41,31 @@
   background-color: var(--color-bg);
 }
 
+.tabRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: var(--size-border-width) solid var(--color-border);
+}
+
+.tabBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-min-target);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  border: 0;
+  cursor: pointer;
+}
+
+.tabBtnActive {
+  background-color: var(--color-action-bg);
+  color: var(--color-action-text);
+}
+
 .heading {
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-bold);
@@ -145,10 +170,16 @@
   margin-top: var(--space-2);
 }
 
-.switchLink {
+.switchBtn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
   font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
   text-decoration: underline;
   text-underline-offset: 4px;
+  cursor: pointer;
 }
 
 @media (min-width: 768px) {

@@ -30,7 +30,7 @@ test.describe("Home page", () => {
       await expect(
         desktopNav.getByRole("button", { name: "FAQ" })
       ).toBeVisible();
-      const cta = page.locator("header a[href='/signup']:visible");
+      const cta = page.locator("header a[href='/auth']:visible");
       await expect(cta).toBeVisible();
       await expect(cta).toHaveText("Get Started");
     } else {

@@ -10,8 +10,12 @@ test.describe("Authentication pages", () => {
     await expect(page.locator("h1")).toHaveText("Log in to Sabi");
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
-    await expect(page.getByLabel("Phone number or email")).toBeVisible();
-    await expect(page.getByLabel("One-time code")).toBeVisible();
+    const contactInput = page.getByLabel("Phone number or email");
+    const codeInput = page.getByLabel("One-time code");
+    await expect(contactInput).toBeVisible();
+    await expect(codeInput).toBeVisible();
+    await expect(contactInput).not.toHaveAttribute("placeholder");
+    await expect(codeInput).not.toHaveAttribute("placeholder");
 
     await page.getByRole("button", { name: "Send code" }).click();
     await expect(page.getByRole("status")).toContainText("Code sent.");
@@ -34,8 +38,12 @@ test.describe("Authentication pages", () => {
     ).toHaveCount(0);
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
-    await expect(page.getByLabel("Phone number or email")).toBeVisible();
-    await expect(page.getByLabel("One-time code")).toBeVisible();
+    const contactInput = page.getByLabel("Phone number or email");
+    const codeInput = page.getByLabel("One-time code");
+    await expect(contactInput).toBeVisible();
+    await expect(codeInput).toBeVisible();
+    await expect(contactInput).not.toHaveAttribute("placeholder");
+    await expect(codeInput).not.toHaveAttribute("placeholder");
     await expect(page.getByLabel("I am 18 or older")).toBeVisible();
     await expect(
       page.getByLabel("I accept the Terms and Privacy Notice")

@@ -94,7 +94,6 @@ function CodeField({
           inputMode="numeric"
           autoComplete="one-time-code"
           className={styles.input}
-          placeholder={authContent.codePlaceholder}
           value={code}
           onChange={(e) => onCodeChange(e.target.value)}
           required
@@ -128,7 +127,6 @@ function ContactField({
         type="text"
         autoComplete="username"
         className={styles.input}
-        placeholder={authContent.contactPlaceholder}
         value={contact}
         onChange={(e) => onContactChange(e.target.value)}
         required

@@ -14,6 +14,7 @@ test.describe("Single authentication page", () => {
     const contactInput = page.getByLabel("Phone number or email");
     const codeInput = page.getByLabel("One-time code");
     await expect(contactInput).toBeVisible();
+    await expect(contactInput).toBeFocused();
     await expect(codeInput).toBeVisible();
     await expect(contactInput).not.toHaveAttribute("placeholder");
     await expect(codeInput).not.toHaveAttribute("placeholder");
@@ -58,6 +59,7 @@ test.describe("Single authentication page", () => {
     await expect(loginTab).toHaveAttribute("tabindex", "0");
     await expect(signupTab).toHaveAttribute("tabindex", "-1");
     await expect(tabpanel).toHaveAttribute("aria-labelledby", "auth-tab-login");
+    await expect(page.getByLabel("Phone number or email")).toBeFocused();
     await expect(page.getByLabel("I am 18 or older")).toHaveCount(0);
 
     await page
@@ -79,6 +81,7 @@ test.describe("Single authentication page", () => {
     await signupTab.click();
     await expect(page).toHaveURL(/\/auth$/);
     await expect(page).toHaveTitle("Sign up | Sabi");
+    await expect(page.getByLabel("Phone number or email")).toBeFocused();
   });
 
   test("navigation between home and /auth works", async ({

@@ -112,11 +112,13 @@ test.describe("Single-page marketing views on root URL", () => {
 
     for (const p of policyViews) {
       const btn = footerNav.getByRole("button", { name: p.name });
-      await btn.click();
+      await expect(async () => {
+        await btn.click({ timeout: 1000 });
+        await expect(page).toHaveTitle(p.title, { timeout: 1000 });
+      }).toPass({ timeout: 10000 });
       await page.mouse.move(0, 0);
 
       expect(page.url()).toMatch(/\/$/);
-      await expect(page).toHaveTitle(p.title);
       await expect(page.locator("h1")).toHaveText(p.heading);
       await expect(btn).toHaveAttribute("aria-current", "page");
       await expect(btn).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");

@@ -22,6 +22,7 @@ export function ContactField({
         className={styles.input}
         value={contact}
         onChange={(e) => onContactChange(e.target.value)}
+        autoFocus
         required
       />
     </div>

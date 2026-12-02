@@ -6,7 +6,6 @@ export const authContent = {
   loginHeading: "Log in to Sabi",
   signupHeading: "Create your Sabi account",
   loginSubtitle: "Enter your phone or email to get a code.",
-  signupSubtitle: "Use your phone or email. No password is needed.",
   contactLabel: "Phone number or email",
   contactPlaceholder: "0803 000 0000 or you@school.edu.ng",
   codeLabel: "One-time code",

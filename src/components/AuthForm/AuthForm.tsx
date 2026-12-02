@@ -185,9 +185,9 @@ export function AuthForm({ mode }: AuthFormProps) {
           <h1 className={styles.heading}>
             {isSignup ? authContent.signupHeading : authContent.loginHeading}
           </h1>
-          <p className={styles.subtitle}>
-            {isSignup ? authContent.signupSubtitle : authContent.loginSubtitle}
-          </p>
+          {!isSignup ? (
+            <p className={styles.subtitle}>{authContent.loginSubtitle}</p>
+          ) : null}
           <AuthFormFields mode={mode} />
           <AuthSwitch mode={mode} />
         </div>

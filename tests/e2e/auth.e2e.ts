@@ -29,6 +29,9 @@ test.describe("Authentication pages", () => {
     await page.goto("/signup");
     await expect(page).toHaveTitle("Sign up | Sabi");
     await expect(page.locator("h1")).toHaveText("Create your Sabi account");
+    await expect(
+      page.getByText("Use your phone or email. No password is needed.")
+    ).toHaveCount(0);
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
     await expect(page.getByLabel("Phone number or email")).toBeVisible();

@@ -60,8 +60,15 @@ test.describe("Single authentication page", () => {
     await expect(tabpanel).toHaveAttribute("aria-labelledby", "auth-tab-login");
     await expect(page.getByLabel("I am 18 or older")).toHaveCount(0);
 
+    await page
+      .getByLabel("Phone number or email")
+      .fill("e2e-student@example.invalid");
+    await page
+      .getByLabel("Phone number or email")
+      .fill("e2e-student@example.invalid");
     await page.getByRole("button", { name: "Send code" }).click();
     await expect(statusRegion).toContainText("Code sent.");
+    await expect(statusRegion).not.toContainText("Local dev code:");
     await expect(
       page.getByRole("button", { name: "Resend code" })
     ).toBeVisible();

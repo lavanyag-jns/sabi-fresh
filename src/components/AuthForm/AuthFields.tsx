@@ -1,0 +1,113 @@
+"use client";
+
+import { authContent } from "@/content/auth";
+import styles from "./AuthForm.module.css";
+
+export function ContactField({
+  contact,
+  onContactChange,
+}: {
+  contact: string;
+  onContactChange: (val: string) => void;
+}) {
+  return (
+    <div className={styles.field}>
+      <label htmlFor="auth-contact" className={styles.label}>
+        {authContent.contactLabel}
+      </label>
+      <input
+        id="auth-contact"
+        type="text"
+        autoComplete="username"
+        className={styles.input}
+        value={contact}
+        onChange={(e) => onContactChange(e.target.value)}
+        required
+      />
+    </div>
+  );
+}
+
+export function CodeField({
+  code,
+  codeSent,
+  onCodeChange,
+  onSendCode,
+}: {
+  code: string;
+  codeSent: boolean;
+  onCodeChange: (val: string) => void;
+  onSendCode: () => void;
+}) {
+  return (
+    <div className={styles.field}>
+      <label htmlFor="auth-code" className={styles.label}>
+        {authContent.codeLabel}
+      </label>
+      <div className={styles.codeRow}>
+        <input
+          id="auth-code"
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          className={styles.input}
+          value={code}
+          onChange={(e) => onCodeChange(e.target.value)}
+          required
+        />
+        <button
+          type="button"
+          className={styles.secondaryBtn}
+          onClick={onSendCode}
+        >
+          {codeSent ? authContent.resendCodeBtn : authContent.sendCodeBtn}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function SignupChecks({
+  isAdult,
+  acceptedTerms,
+  onAdultChange,
+  onTermsChange,
+}: {
+  isAdult: boolean;
+  acceptedTerms: boolean;
+  onAdultChange: (v: boolean) => void;
+  onTermsChange: (v: boolean) => void;
+}) {
+  return (
+    <div className={styles.checkGroup}>
+      <label className={styles.checkRow}>
+        <input
+          type="checkbox"
+          className={styles.checkbox}
+          checked={isAdult}
+          onChange={(e) => onAdultChange(e.target.checked)}
+          required
+        />
+        <span>{authContent.ageLabel}</span>
+      </label>
+      <label className={styles.checkRow}>
+        <input
+          type="checkbox"
+          className={styles.checkbox}
+          checked={acceptedTerms}
+          onChange={(e) => onTermsChange(e.target.checked)}
+          required
+        />
+        <span>{authContent.termsLabel}</span>
+      </label>
+    </div>
+  );
+}
+
+export function StatusNotice({ notice }: { notice: string }) {
+  return (
+    <div role="status" aria-live="polite" aria-atomic="true">
+      {notice ? <p className={styles.notice}>{notice}</p> : null}
+    </div>
+  );
+}

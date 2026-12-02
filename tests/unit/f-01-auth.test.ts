@@ -1,0 +1,177 @@
+import fs from "node:fs";
+import { afterAll, describe, expect, it } from "vitest";
+import {
+  hashSecret,
+  isDevOtpPreviewEnabled,
+  normalizeContact,
+} from "@/lib/auth-crypto";
+import {
+  createSession,
+  getSessionUser,
+  MAX_OTP_ATTEMPTS,
+  requestOtpCode,
+  revokeSession,
+  verifyOtpCode,
+} from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { POST as signupPost } from "@/app/api/auth/signup/route";
+import { POST as loginPost } from "@/app/api/auth/login/route";
+import { POST as sendCodePost } from "@/app/api/auth/send-code/route";
+
+if (fs.existsSync(".env.local")) {
+  process.loadEnvFile(".env.local");
+}
+
+const TEST_EMAIL = "f01-test-student@example.invalid";
+const LOCK_EMAIL = "f01-lock-student@example.invalid";
+const EXPIRE_EMAIL = "f01-expire-student@example.invalid";
+
+describe("F-01 auth crypto and database flow", () => {
+  afterAll(async () => {
+    const db = getDb();
+    const contacts = [TEST_EMAIL, LOCK_EMAIL, EXPIRE_EMAIL];
+    await db.user.deleteMany({ where: { contact: { in: contacts } } });
+    await db.otpCode.deleteMany({ where: { contact: { in: contacts } } });
+  });
+
+  it("normalizes email and phone contacts and rejects invalid input", () => {
+    expect(normalizeContact("  Test@Uni.edu.ng ")).toEqual({
+      contact: "test@uni.edu.ng",
+      contactType: "email",
+    });
+    expect(normalizeContact("+234 803 000 0000")).toEqual({
+      contact: "+2348030000000",
+      contactType: "phone",
+    });
+    expect(normalizeContact("bad")).toBeNull();
+  });
+
+  it("never enables dev OTP preview in production", () => {
+    const prev = process.env.NODE_ENV;
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    expect(isDevOtpPreviewEnabled()).toBe(false);
+    (process.env as Record<string, string | undefined>).NODE_ENV =
+      "development";
+    expect(isDevOtpPreviewEnabled()).toBe(true);
+    (process.env as Record<string, string | undefined>).NODE_ENV = prev;
+  });
+
+  it("hashes OTPs in DB, enforces expiry, and locks out after 5 wrong codes for 15 minutes", async () => {
+    const db = getDb();
+    await db.otpCode.deleteMany({ where: { contact: LOCK_EMAIL } });
+
+    const issued = await requestOtpCode(LOCK_EMAIL);
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+
+    const stored = await db.otpCode.findFirst({
+      where: { contact: LOCK_EMAIL },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(stored).not.toBeNull();
+    expect(stored?.codeHash).toBe(hashSecret(issued.code));
+    expect(stored?.codeHash).not.toBe(issued.code);
+
+    for (let i = 0; i < MAX_OTP_ATTEMPTS - 1; i++) {
+      const attempt = await verifyOtpCode(LOCK_EMAIL, "000000");
+      expect(attempt).toEqual({ ok: false, reason: "invalid" });
+    }
+    const fifth = await verifyOtpCode(LOCK_EMAIL, "000000");
+    expect(fifth).toEqual({ ok: false, reason: "locked" });
+
+    const resendWhileLocked = await requestOtpCode(LOCK_EMAIL);
+    expect(resendWhileLocked.ok).toBe(false);
+  });
+
+  it("rejects expired OTP codes", async () => {
+    const db = getDb();
+    await db.otpCode.deleteMany({ where: { contact: EXPIRE_EMAIL } });
+    const issued = await requestOtpCode(EXPIRE_EMAIL);
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+
+    const future = new Date(Date.now() + 11 * 60 * 1000);
+    const res = await verifyOtpCode(EXPIRE_EMAIL, issued.code, future);
+    expect(res).toEqual({ ok: false, reason: "expired" });
+  });
+
+  it("enforces 18+ and Terms on signup and completes full signup, login, and session lifecycle", async () => {
+    const db = getDb();
+    await db.user.deleteMany({ where: { contact: TEST_EMAIL } });
+    await db.otpCode.deleteMany({ where: { contact: TEST_EMAIL } });
+
+    const sendRes = await sendCodePost(
+      new Request("http://localhost/api/auth/send-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contact: TEST_EMAIL }),
+      })
+    );
+    expect(sendRes.status).toBe(200);
+
+    const noConsentRes = await signupPost(
+      new Request("http://localhost/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contact: TEST_EMAIL,
+          code: "123456",
+          isAdult: false,
+          acceptedTerms: true,
+        }),
+      })
+    );
+    expect(noConsentRes.status).toBe(400);
+
+    const issued = await requestOtpCode(TEST_EMAIL);
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+
+    const signupRes = await signupPost(
+      new Request("http://localhost/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contact: TEST_EMAIL,
+          code: issued.code,
+          isAdult: true,
+          acceptedTerms: true,
+        }),
+      })
+    );
+    expect(signupRes.status).toBe(201);
+    const setCookie = signupRes.headers.get("set-cookie") ?? "";
+    expect(setCookie).toContain("sabi_session=");
+    expect(setCookie.toLowerCase()).toContain("httponly");
+
+    const loginOtp = await requestOtpCode(TEST_EMAIL);
+    expect(loginOtp.ok).toBe(true);
+    if (!loginOtp.ok) return;
+
+    const loginRes = await loginPost(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contact: TEST_EMAIL, code: loginOtp.code }),
+      })
+    );
+    expect(loginRes.status).toBe(200);
+
+    const user = await db.user.findUnique({ where: { contact: TEST_EMAIL } });
+    expect(user).not.toBeNull();
+    if (!user) return;
+
+    const rawToken = await createSession(user.id);
+    const storedSession = await db.session.findUnique({
+      where: { tokenHash: hashSecret(rawToken) },
+    });
+    expect(storedSession).not.toBeNull();
+    expect(storedSession?.tokenHash).not.toBe(rawToken);
+
+    const activeUser = await getSessionUser(rawToken);
+    expect(activeUser?.contact).toBe(TEST_EMAIL);
+
+    await revokeSession(rawToken);
+    expect(await getSessionUser(rawToken)).toBeNull();
+  });
+});

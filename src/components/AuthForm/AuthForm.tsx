@@ -3,6 +3,19 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { authContent } from "@/content/auth";
+import {
+  fetchMe,
+  postAuth,
+  postLogout,
+  postSendCode,
+  type AuthUser,
+} from "./authClient";
+import {
+  CodeField,
+  ContactField,
+  SignupChecks,
+  StatusNotice,
+} from "./AuthFields";
 import { ModeTabs, type AuthMode } from "./ModeTabs";
 import styles from "./AuthForm.module.css";
 
@@ -17,36 +30,6 @@ function AuthHeader() {
         {authContent.brandLogo}
       </Link>
     </header>
-  );
-}
-
-function SignupChecks() {
-  const [isAdult, setIsAdult] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
-
-  return (
-    <div className={styles.checkGroup}>
-      <label className={styles.checkRow}>
-        <input
-          type="checkbox"
-          className={styles.checkbox}
-          checked={isAdult}
-          onChange={(e) => setIsAdult(e.target.checked)}
-          required
-        />
-        <span>{authContent.ageLabel}</span>
-      </label>
-      <label className={styles.checkRow}>
-        <input
-          type="checkbox"
-          className={styles.checkbox}
-          checked={acceptedTerms}
-          onChange={(e) => setAcceptedTerms(e.target.checked)}
-          required
-        />
-        <span>{authContent.termsLabel}</span>
-      </label>
-    </div>
   );
 }
 
@@ -78,142 +61,186 @@ function AuthSwitch({
   );
 }
 
-function CodeField({
-  code,
-  codeSent,
-  onCodeChange,
-  onSendCode,
+function SignedInCard({
+  user,
+  onLogout,
 }: {
-  code: string;
-  codeSent: boolean;
-  onCodeChange: (val: string) => void;
-  onSendCode: () => void;
+  user: AuthUser;
+  onLogout: () => void;
 }) {
   return (
-    <div className={styles.field}>
-      <label htmlFor="auth-code" className={styles.label}>
-        {authContent.codeLabel}
-      </label>
-      <div className={styles.codeRow}>
-        <input
-          id="auth-code"
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          className={styles.input}
-          value={code}
-          onChange={(e) => onCodeChange(e.target.value)}
-          required
-        />
-        <button
-          type="button"
-          className={styles.secondaryBtn}
-          onClick={onSendCode}
-        >
-          {codeSent ? authContent.resendCodeBtn : authContent.sendCodeBtn}
-        </button>
-      </div>
+    <div className={styles.card}>
+      <h1 className={styles.heading}>{authContent.signedInHeading}</h1>
+      <p className={styles.subtitle}>
+        {authContent.signedInLabel} {user.contact}
+      </p>
+      <button type="button" className={styles.primaryBtn} onClick={onLogout}>
+        {authContent.logoutBtn}
+      </button>
+      <Link href="/" className={styles.secondaryBtn}>
+        {authContent.backHomeLink}
+      </Link>
     </div>
   );
 }
 
-function ContactField({
-  contact,
-  onContactChange,
-}: {
-  contact: string;
-  onContactChange: (val: string) => void;
-}) {
-  return (
-    <div className={styles.field}>
-      <label htmlFor="auth-contact" className={styles.label}>
-        {authContent.contactLabel}
-      </label>
-      <input
-        id="auth-contact"
-        type="text"
-        autoComplete="username"
-        className={styles.input}
-        value={contact}
-        onChange={(e) => onContactChange(e.target.value)}
-        required
-      />
-    </div>
-  );
-}
+const INITIAL_FORM = {
+  contact: "",
+  code: "",
+  isAdult: false,
+  acceptedTerms: false,
+};
 
-function AuthFormFields({ mode }: { mode: AuthMode }) {
-  const [contact, setContact] = useState("");
-  const [code, setCode] = useState("");
+function useAuthFormState(
+  mode: AuthMode,
+  onAuthenticated: (user: AuthUser) => void
+) {
+  const [form, setForm] = useState(INITIAL_FORM);
   const [codeSent, setCodeSent] = useState(false);
   const [notice, setNotice] = useState("");
   const isSignup = mode === "signup";
+  const update = (patch: Partial<typeof form>) =>
+    setForm((prev) => ({ ...prev, ...patch }));
 
-  const handleSendCode = () => {
-    setCodeSent(true);
-    setNotice(authContent.codeSentNotice);
+  const handleSendCode = async () => {
+    const res = await postSendCode(form.contact);
+    if (res.ok) setCodeSent(true);
+    const dev = res.devCode
+      ? ` ${authContent.devCodePrefix} ${res.devCode}`
+      : "";
+    setNotice(`${res.message}${dev}`);
   };
-  const handleSubmit = (e: FormEvent) => {
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setNotice(authContent.submitNotice);
+    const url = isSignup ? "/api/auth/signup" : "/api/auth/login";
+    const body = isSignup ? form : { contact: form.contact, code: form.code };
+    const res = await postAuth(url, body);
+    if (res.ok && res.user) onAuthenticated(res.user);
+    else setNotice(res.error ?? authContent.serverError);
   };
 
+  return {
+    form,
+    update,
+    codeSent,
+    notice,
+    isSignup,
+    handleSendCode,
+    handleSubmit,
+  };
+}
+
+function AuthFormFields({
+  mode,
+  onAuthenticated,
+}: {
+  mode: AuthMode;
+  onAuthenticated: (user: AuthUser) => void;
+}) {
+  const s = useAuthFormState(mode, onAuthenticated);
+  const f = s.form;
   return (
     <form
       className={styles.form}
       aria-labelledby="auth-heading"
-      onSubmit={handleSubmit}
+      onSubmit={s.handleSubmit}
     >
-      <ContactField contact={contact} onContactChange={setContact} />
-      <CodeField
-        code={code}
-        codeSent={codeSent}
-        onCodeChange={setCode}
-        onSendCode={handleSendCode}
+      <ContactField
+        contact={f.contact}
+        onContactChange={(contact) => s.update({ contact })}
       />
-      {isSignup ? <SignupChecks /> : null}
-      <div role="status" aria-live="polite" aria-atomic="true">
-        {notice ? <p className={styles.notice}>{notice}</p> : null}
-      </div>
+      <CodeField
+        code={f.code}
+        codeSent={s.codeSent}
+        onCodeChange={(code) => s.update({ code })}
+        onSendCode={s.handleSendCode}
+      />
+      {s.isSignup ? (
+        <SignupChecks
+          isAdult={f.isAdult}
+          acceptedTerms={f.acceptedTerms}
+          onAdultChange={(isAdult) => s.update({ isAdult })}
+          onTermsChange={(acceptedTerms) => s.update({ acceptedTerms })}
+        />
+      ) : null}
+      <StatusNotice notice={s.notice} />
       <button type="submit" className={styles.primaryBtn}>
-        {isSignup ? authContent.signupSubmit : authContent.loginSubmit}
+        {s.isSignup ? authContent.signupSubmit : authContent.loginSubmit}
       </button>
     </form>
   );
 }
 
+function AuthCard({
+  mode,
+  onSelectMode,
+  onAuthenticated,
+}: {
+  mode: AuthMode;
+  onSelectMode: (next: AuthMode) => void;
+  onAuthenticated: (user: AuthUser) => void;
+}) {
+  const isSignup = mode === "signup";
+  return (
+    <div className={styles.card}>
+      <ModeTabs mode={mode} onSelect={onSelectMode} />
+      <div
+        id="auth-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`auth-tab-${mode}`}
+        className={styles.panel}
+      >
+        <h1 id="auth-heading" className={styles.heading}>
+          {isSignup ? authContent.signupHeading : authContent.loginHeading}
+        </h1>
+        {!isSignup ? (
+          <p className={styles.subtitle}>{authContent.loginSubtitle}</p>
+        ) : null}
+        <AuthFormFields
+          key={mode}
+          mode={mode}
+          onAuthenticated={onAuthenticated}
+        />
+      </div>
+      <AuthSwitch mode={mode} onSwitch={onSelectMode} />
+    </div>
+  );
+}
+
 export function AuthForm() {
   const [mode, setMode] = useState<AuthMode>("signup");
-  const isSignup = mode === "signup";
+  const [user, setUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
-    document.title = isSignup
-      ? authContent.signupPageTitle
-      : authContent.loginPageTitle;
-  }, [isSignup]);
+    void fetchMe().then(setUser);
+  }, []);
+
+  useEffect(() => {
+    document.title =
+      mode === "signup"
+        ? authContent.signupPageTitle
+        : authContent.loginPageTitle;
+  }, [mode]);
+
+  const handleLogout = async () => {
+    await postLogout();
+    setUser(null);
+  };
 
   return (
     <div className={styles.page}>
       <AuthHeader />
       <main className={styles.main}>
-        <div className={styles.card}>
-          <ModeTabs mode={mode} onSelect={setMode} />
-          <div
-            id="auth-tabpanel"
-            role="tabpanel"
-            aria-labelledby={`auth-tab-${mode}`}
-            className={styles.panel}
-          >
-            <h1 id="auth-heading" className={styles.heading}>
-              {isSignup ? authContent.signupHeading : authContent.loginHeading}
-            </h1>
-            {!isSignup ? (
-              <p className={styles.subtitle}>{authContent.loginSubtitle}</p>
-            ) : null}
-            <AuthFormFields key={mode} mode={mode} />
-          </div>
-          <AuthSwitch mode={mode} onSwitch={setMode} />
-        </div>
+        {user ? (
+          <SignedInCard user={user} onLogout={handleLogout} />
+        ) : (
+          <AuthCard
+            mode={mode}
+            onSelectMode={setMode}
+            onAuthenticated={setUser}
+          />
+        )}
       </main>
     </div>
   );

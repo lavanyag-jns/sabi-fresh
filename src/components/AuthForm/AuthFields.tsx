@@ -112,3 +112,17 @@ export function StatusNotice({ notice }: { notice: string }) {
     </div>
   );
 }
+
+export function SubmitButton({
+  disabled,
+  label,
+}: {
+  disabled: boolean;
+  label: string;
+}) {
+  return (
+    <button type="submit" className={styles.primaryBtn} disabled={disabled}>
+      {label}
+    </button>
+  );
+}

@@ -31,6 +31,15 @@ test.describe("Single authentication page", () => {
       page.getByLabel("I accept the Terms and Privacy Notice")
     ).toBeVisible();
 
+    const signupSubmit = page.getByRole("button", { name: "Sign up" });
+    await expect(signupSubmit).toBeDisabled();
+    await contactInput.fill("student@school.edu.ng");
+    await codeInput.fill("123456");
+    await expect(signupSubmit).toBeDisabled();
+    await page.getByLabel("I am 18 or older").check();
+    await page.getByLabel("I accept the Terms and Privacy Notice").check();
+    await expect(signupSubmit).toBeEnabled();
+
     const signupTab = page.getByRole("tab", { name: "Sign up" });
     const loginTab = page.getByRole("tab", { name: "Log in" });
     const tabpanel = page.getByRole("tabpanel");
@@ -68,6 +77,10 @@ test.describe("Single authentication page", () => {
     await page
       .getByLabel("Phone number or email")
       .fill("e2e-student@example.invalid");
+    const loginSubmit = page.getByRole("button", { name: "Log in" });
+    await expect(loginSubmit).toBeDisabled();
+    await page.getByLabel("One-time code").fill("654321");
+    await expect(loginSubmit).toBeEnabled();
     await page.getByRole("button", { name: "Send code" }).click();
     await expect(statusRegion).toContainText("Code sent.");
     await expect(statusRegion).not.toContainText("Local dev code:");

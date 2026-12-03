@@ -136,6 +136,13 @@
   color: var(--color-action-text);
 }
 
+.primaryBtn:disabled {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
 .secondaryBtn {
   flex-shrink: 0;
   background-color: var(--color-bg);

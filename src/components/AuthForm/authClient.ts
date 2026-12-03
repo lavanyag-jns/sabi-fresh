@@ -1,5 +1,20 @@
 import { authContent } from "@/content/auth";
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^\+?[0-9]{7,15}$/;
+const CODE_RE = /^[0-9]{6}$/;
+
+export function isValidContact(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  if (trimmed.includes("@")) return EMAIL_RE.test(trimmed.toLowerCase());
+  return PHONE_RE.test(trimmed.replace(/[\s()-]/g, ""));
+}
+
+export function isValidCode(raw: string): boolean {
+  return CODE_RE.test(raw.trim());
+}
+
 export interface AuthUser {
   id: string;
   contact: string;

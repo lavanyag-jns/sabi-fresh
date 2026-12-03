@@ -5,6 +5,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { authContent } from "@/content/auth";
 import {
   fetchMe,
+  isValidCode,
+  isValidContact,
   postAuth,
   postLogout,
   postSendCode,
@@ -15,6 +17,7 @@ import {
   ContactField,
   SignupChecks,
   StatusNotice,
+  SubmitButton,
 } from "./AuthFields";
 import { ModeTabs, type AuthMode } from "./ModeTabs";
 import styles from "./AuthForm.module.css";
@@ -91,6 +94,12 @@ const INITIAL_FORM = {
   acceptedTerms: false,
 };
 
+function canSubmitForm(form: typeof INITIAL_FORM, isSignup: boolean): boolean {
+  const validInputs = isValidContact(form.contact) && isValidCode(form.code);
+  if (!isSignup) return validInputs;
+  return validInputs && form.isAdult && form.acceptedTerms;
+}
+
 function useAuthFormState(
   mode: AuthMode,
   onAuthenticated: (user: AuthUser) => void
@@ -126,18 +135,18 @@ function useAuthFormState(
     codeSent,
     notice,
     isSignup,
+    canSubmit: canSubmitForm(form, isSignup),
     handleSendCode,
     handleSubmit,
   };
 }
 
-function AuthFormFields({
-  mode,
-  onAuthenticated,
-}: {
+interface AuthFormFieldsProps {
   mode: AuthMode;
   onAuthenticated: (user: AuthUser) => void;
-}) {
+}
+
+function AuthFormFields({ mode, onAuthenticated }: AuthFormFieldsProps) {
   const s = useAuthFormState(mode, onAuthenticated);
   const f = s.form;
   return (
@@ -165,9 +174,10 @@ function AuthFormFields({
         />
       ) : null}
       <StatusNotice notice={s.notice} />
-      <button type="submit" className={styles.primaryBtn}>
-        {s.isSignup ? authContent.signupSubmit : authContent.loginSubmit}
-      </button>
+      <SubmitButton
+        disabled={!s.canSubmit}
+        label={s.isSignup ? authContent.signupSubmit : authContent.loginSubmit}
+      />
     </form>
   );
 }

@@ -4,9 +4,9 @@ import {
   hashOtpCode,
   hashSecret,
   isDevOtpPreviewEnabled,
-  normalizeContact,
   safeEqualHex,
 } from "@/lib/auth-crypto";
+import { contactSchema } from "@/lib/auth-schemas";
 import {
   createSession,
   getSessionUser,
@@ -40,15 +40,15 @@ describe("F-01 auth crypto and database flow", () => {
   });
 
   it("normalizes email and phone contacts and rejects invalid input", () => {
-    expect(normalizeContact("  Test@Uni.edu.ng ")).toEqual({
-      contact: "test@uni.edu.ng",
-      contactType: "email",
+    expect(contactSchema.safeParse("  Test@Uni.edu.ng ")).toMatchObject({
+      success: true,
+      data: { contact: "test@uni.edu.ng", contactType: "email" },
     });
-    expect(normalizeContact("+234 803 000 0000")).toEqual({
-      contact: "+2348030000000",
-      contactType: "phone",
+    expect(contactSchema.safeParse("+234 803 000 0000")).toMatchObject({
+      success: true,
+      data: { contact: "+2348030000000", contactType: "phone" },
     });
-    expect(normalizeContact("bad")).toBeNull();
+    expect(contactSchema.safeParse("bad").success).toBe(false);
   });
 
   it("builds a brand-consistent Sabi OTP email in plain text and HTML", () => {
@@ -135,7 +135,7 @@ describe("F-01 auth crypto and database flow", () => {
     if (!issued.ok) return;
 
     const future = new Date(Date.now() + 11 * 60 * 1000);
-    const res = await verifyOtpCode(EXPIRE_EMAIL, issued.code, future);
+    const res = await verifyOtpCode(EXPIRE_EMAIL, issued.code, "login", future);
     expect(res).toEqual({ ok: false, reason: "expired" });
   });
 
@@ -143,43 +143,44 @@ describe("F-01 auth crypto and database flow", () => {
     const db = getDb();
     await db.otpCode.deleteMany({ where: { contact: HARDEN_EMAIL } });
     const t0 = new Date();
-    const first = await requestOtpCode(HARDEN_EMAIL, t0);
+    const first = await requestOtpCode(HARDEN_EMAIL, "login", t0);
     expect(first.ok).toBe(true);
     if (!first.ok) return;
 
     const tooSoon = await requestOtpCode(
       HARDEN_EMAIL,
+      "login",
       new Date(t0.getTime() + 10_000)
     );
     expect(tooSoon.ok).toBe(false);
     if (!tooSoon.ok) expect(tooSoon.reason).toBe("cooldown");
 
     const t1 = new Date(t0.getTime() + OTP_RESEND_COOLDOWN_MS + 1000);
-    const second = await requestOtpCode(HARDEN_EMAIL, t1);
+    const second = await requestOtpCode(HARDEN_EMAIL, "login", t1);
     expect(second.ok).toBe(true);
     if (!second.ok) return;
 
     const [r1, r2] = await Promise.all([
-      verifyOtpCode(HARDEN_EMAIL, second.code, t1),
-      verifyOtpCode(HARDEN_EMAIL, second.code, t1),
+      verifyOtpCode(HARDEN_EMAIL, second.code, "login", t1),
+      verifyOtpCode(HARDEN_EMAIL, second.code, "login", t1),
     ]);
     expect([r1.ok, r2.ok].filter(Boolean)).toHaveLength(1);
-    expect(await verifyOtpCode(HARDEN_EMAIL, first.code, t1)).toEqual({
+    expect(await verifyOtpCode(HARDEN_EMAIL, first.code, "login", t1)).toEqual({
       ok: false,
       reason: "missing",
     });
 
     const t2 = new Date(t1.getTime() + OTP_RESEND_COOLDOWN_MS + 1000);
-    expect((await requestOtpCode(HARDEN_EMAIL, t2)).ok).toBe(true);
+    expect((await requestOtpCode(HARDEN_EMAIL, "login", t2)).ok).toBe(true);
     for (let i = 0; i < MAX_OTP_ATTEMPTS - 1; i++) {
-      expect(await verifyOtpCode(HARDEN_EMAIL, "000000", t2)).toEqual({
+      expect(await verifyOtpCode(HARDEN_EMAIL, "000000", "login", t2)).toEqual({
         ok: false,
         reason: "invalid",
       });
     }
     const t3 = new Date(t2.getTime() + OTP_RESEND_COOLDOWN_MS + 1000);
-    expect((await requestOtpCode(HARDEN_EMAIL, t3)).ok).toBe(true);
-    expect(await verifyOtpCode(HARDEN_EMAIL, "000000", t3)).toEqual({
+    expect((await requestOtpCode(HARDEN_EMAIL, "login", t3)).ok).toBe(true);
+    expect(await verifyOtpCode(HARDEN_EMAIL, "000000", "login", t3)).toEqual({
       ok: false,
       reason: "locked",
     });
@@ -214,7 +215,7 @@ describe("F-01 auth crypto and database flow", () => {
     expect(noConsentRes.status).toBe(400);
 
     const tAfterSend = new Date(Date.now() + OTP_RESEND_COOLDOWN_MS + 1000);
-    const issued = await requestOtpCode(TEST_EMAIL, tAfterSend);
+    const issued = await requestOtpCode(TEST_EMAIL, "signup", tAfterSend);
     expect(issued.ok).toBe(true);
     if (!issued.ok) return;
 
@@ -238,7 +239,7 @@ describe("F-01 auth crypto and database flow", () => {
     const tAfterSignup = new Date(
       tAfterSend.getTime() + OTP_RESEND_COOLDOWN_MS + 1000
     );
-    const loginOtp = await requestOtpCode(TEST_EMAIL, tAfterSignup);
+    const loginOtp = await requestOtpCode(TEST_EMAIL, "login", tAfterSignup);
     expect(loginOtp.ok).toBe(true);
     if (!loginOtp.ok) return;
 

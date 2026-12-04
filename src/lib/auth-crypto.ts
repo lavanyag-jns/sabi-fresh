@@ -1,31 +1,5 @@
 import crypto from "node:crypto";
-
-export type ContactType = "email" | "phone";
-
-export interface NormalizedContact {
-  contact: string;
-  contactType: ContactType;
-}
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^\+?[0-9]{7,15}$/;
-
-export function normalizeContact(raw: string): NormalizedContact | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  if (trimmed.includes("@")) {
-    const email = trimmed.toLowerCase();
-    return EMAIL_RE.test(email)
-      ? { contact: email, contactType: "email" }
-      : null;
-  }
-
-  const digits = trimmed.replace(/[\s()-]/g, "");
-  return PHONE_RE.test(digits)
-    ? { contact: digits, contactType: "phone" }
-    : null;
-}
+import type { OtpPurpose } from "./auth-schemas";
 
 export function generateOtpCode(): string {
   return crypto.randomInt(100000, 1000000).toString();
@@ -53,8 +27,12 @@ export function hashSecret(value: string): string {
     .digest("hex");
 }
 
-export function hashOtpCode(contact: string, code: string): string {
-  return hashSecret(`${contact}:${code}`);
+export function hashOtpCode(
+  contact: string,
+  code: string,
+  purpose: OtpPurpose = "login"
+): string {
+  return hashSecret(`${purpose}:${contact}:${code}`);
 }
 
 export function safeEqualHex(a: string, b: string): boolean {

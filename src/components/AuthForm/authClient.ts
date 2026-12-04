@@ -34,12 +34,15 @@ export async function fetchMe(): Promise<AuthUser | null> {
   }
 }
 
-export async function postSendCode(contact: string): Promise<SendCodeResult> {
+export async function postSendCode(
+  contact: string,
+  purpose: "login" | "signup"
+): Promise<SendCodeResult> {
   try {
     const res = await fetch("/api/auth/send-code", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contact }),
+      body: JSON.stringify({ contact, purpose }),
     });
     const data = (await res.json()) as {
       message?: string;

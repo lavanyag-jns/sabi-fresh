@@ -76,7 +76,7 @@ export async function POST(request: Request) {
   const limit = enforceAuthRateLimit(request, "signup", contact);
   if (!limit.ok) return rateLimitResponse(limit.retryAfterSeconds);
 
-  const verified = await verifyOtpCode(contact, input.data.code);
+  const verified = await verifyOtpCode(contact, input.data.code, "signup");
   if (!verified.ok) return otpErrorResponse(verified.reason);
 
   const db = getDb();

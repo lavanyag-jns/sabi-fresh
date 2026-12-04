@@ -3,14 +3,26 @@ import { authContent } from "@/content/auth";
 
 const EMAIL_INTENT_RE = /[a-zA-Z@]/;
 const PHONE_RE = /^\+?[0-9]{7,15}$/;
+const NG_LOCAL_PHONE_RE = /^0[789][01][0-9]{8}$/;
+const NG_NO_PLUS_PHONE_RE = /^234[789][01][0-9]{8}$/;
 const CODE_RE = /^[0-9]{6}$/;
 
+export const otpPurposeSchema = z.enum(["login", "signup"]).default("login");
+export type OtpPurpose = z.infer<typeof otpPurposeSchema>;
+
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
+
+function canonicalizePhone(raw: string): string {
+  const digits = raw.replace(/[\s()-]/g, "");
+  if (NG_LOCAL_PHONE_RE.test(digits)) return `+234${digits.slice(1)}`;
+  if (NG_NO_PLUS_PHONE_RE.test(digits)) return `+${digits}`;
+  return digits;
+}
 
 export const phoneSchema = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s()-]/g, ""))
+  .transform(canonicalizePhone)
   .pipe(z.string().regex(PHONE_RE));
 
 export const contactSchema = z
@@ -42,6 +54,7 @@ export const otpCodeSchema = z
 
 export const sendCodeSchema = z.object({
   contact: contactSchema,
+  purpose: otpPurposeSchema,
 });
 
 export const loginSchema = z.object({

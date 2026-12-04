@@ -134,7 +134,7 @@ function useAuthFormState(
   const handleSendCode = async () => {
     const contact = normalizeField(form.contact);
     update({ contact });
-    const res = await postSendCode(contact);
+    const res = await postSendCode(contact, mode);
     if (res.ok) setCodeSent(true);
     setNotice(formatCodeNotice(res.message, res.devCode));
   };

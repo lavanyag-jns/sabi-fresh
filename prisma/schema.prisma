@@ -20,6 +20,7 @@ model User {
 model OtpCode {
   id          String    @id @default(cuid())
   contact     String
+  purpose     String    @default("login")
   codeHash    String
   attempts    Int       @default(0)
   lockedUntil DateTime?

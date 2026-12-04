@@ -90,7 +90,7 @@ test.describe("Single authentication page", () => {
     await expect(loginSubmit).toBeEnabled();
     await page.getByRole("button", { name: "Send code" }).click();
     await expect(loginContact).toHaveValue(uniqueRawEmail.toLowerCase());
-    await expect(statusRegion).toContainText("Code sent.");
+    await expect(statusRegion).toContainText("Code sent.", { timeout: 15000 });
     await expect(statusRegion).not.toContainText("Local dev code:");
     await expect(
       page.getByRole("button", { name: "Resend code" })

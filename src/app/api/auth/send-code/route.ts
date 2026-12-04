@@ -52,13 +52,13 @@ async function parseSendCodeBody(request: Request) {
     return null;
   }
   const parsed = sendCodeSchema.safeParse(body);
-  return parsed.success ? parsed.data.contact : null;
+  return parsed.success ? parsed.data : null;
 }
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return forbiddenOriginResponse();
-  const contactInfo = await parseSendCodeBody(request);
-  if (!contactInfo) {
+  const data = await parseSendCodeBody(request);
+  if (!data) {
     const ipLimit = enforceAuthRateLimit(request, "send-code");
     if (!ipLimit.ok) {
       return rateLimitResponse(
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { contact, contactType } = contactInfo;
+  const { contact, contactType } = data.contact;
   const limit = enforceAuthRateLimit(request, "send-code", contact);
   if (!limit.ok) {
     return rateLimitResponse(
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = await requestOtpCode(contact);
+  const result = await requestOtpCode(contact, data.purpose);
   if (!result.ok) return otpLimitResponse(result);
 
   const delivered = await deliverOtpCode(contact, contactType, result.code);

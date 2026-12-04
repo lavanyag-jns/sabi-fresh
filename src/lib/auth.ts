@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import type { OtpPurpose } from "./auth-schemas";
 import {
   generateOtpCode,
   generateSessionToken,
@@ -12,6 +13,7 @@ export const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 export const LOCKOUT_MS = 15 * 60 * 1000;
 export const MAX_OTP_ATTEMPTS = 5;
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const MAX_ACTIVE_SESSIONS_PER_USER = 5;
 export const SESSION_COOKIE_NAME = "sabi_session";
 
 export type OtpRequestResult =
@@ -52,10 +54,10 @@ async function findCooldownRemainingMs(
     : 0;
 }
 
-export async function requestOtpCode(
+async function checkOtpRequestBlock(
   contact: string,
-  now = new Date()
-): Promise<OtpRequestResult> {
+  now: Date
+): Promise<Extract<OtpRequestResult, { ok: false }> | null> {
   const lockedUntil = await findActiveLockout(contact, now);
   if (lockedUntil) {
     const retryAfterSeconds = Math.max(
@@ -64,7 +66,6 @@ export async function requestOtpCode(
     );
     return { ok: false, reason: "locked", retryAfterSeconds };
   }
-
   const cooldownMs = await findCooldownRemainingMs(contact, now);
   if (cooldownMs > 0) {
     return {
@@ -73,10 +74,24 @@ export async function requestOtpCode(
       retryAfterSeconds: Math.max(1, Math.ceil(cooldownMs / 1000)),
     };
   }
+  return null;
+}
+
+export async function requestOtpCode(
+  contact: string,
+  purpose: OtpPurpose = "login",
+  now = new Date()
+): Promise<OtpRequestResult> {
+  const blocked = await checkOtpRequestBlock(contact, now);
+  if (blocked) return blocked;
 
   const code = generateOtpCode();
+  const staleCutoff = new Date(now.getTime() - LOCKOUT_MS);
   const db = getDb();
   await db.$transaction(async (tx) => {
+    await tx.otpCode.deleteMany({
+      where: { contact, createdAt: { lt: staleCutoff } },
+    });
     await tx.otpCode.updateMany({
       where: { contact, usedAt: null },
       data: { usedAt: now },
@@ -84,7 +99,8 @@ export async function requestOtpCode(
     await tx.otpCode.create({
       data: {
         contact,
-        codeHash: hashOtpCode(contact, code),
+        purpose,
+        codeHash: hashOtpCode(contact, code, purpose),
         expiresAt: new Date(now.getTime() + OTP_TTL_MS),
         createdAt: now,
       },
@@ -123,6 +139,7 @@ async function recordFailedAttempt(
 export async function verifyOtpCode(
   contact: string,
   code: string,
+  purpose: OtpPurpose = "login",
   now = new Date()
 ): Promise<OtpVerifyResult> {
   const lockedUntil = await findActiveLockout(contact, now);
@@ -130,13 +147,13 @@ export async function verifyOtpCode(
 
   const db = getDb();
   const record = await db.otpCode.findFirst({
-    where: { contact, usedAt: null },
+    where: { contact, purpose, usedAt: null },
     orderBy: { createdAt: "desc" },
   });
   if (!record) return { ok: false, reason: "missing" };
   if (record.expiresAt <= now) return { ok: false, reason: "expired" };
 
-  const expectedHash = hashOtpCode(contact, code.trim());
+  const expectedHash = hashOtpCode(contact, code.trim(), purpose);
   if (!safeEqualHex(record.codeHash, expectedHash)) {
     return recordFailedAttempt(contact, record.id, now);
   }
@@ -154,14 +171,36 @@ export async function createSession(
 ): Promise<string> {
   const token = generateSessionToken();
   const db = getDb();
-  await db.session.create({
-    data: {
-      userId,
-      tokenHash: hashSecret(token),
-      expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
-    },
+  await db.$transaction(async (tx) => {
+    await tx.session.deleteMany({
+      where: { userId, expiresAt: { lte: now } },
+    });
+    await tx.session.create({
+      data: {
+        userId,
+        tokenHash: hashSecret(token),
+        expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
+        createdAt: now,
+      },
+    });
+    const excess = await tx.session.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      skip: MAX_ACTIVE_SESSIONS_PER_USER,
+      select: { id: true },
+    });
+    if (excess.length > 0) {
+      await tx.session.deleteMany({
+        where: { id: { in: excess.map((s) => s.id) } },
+      });
+    }
   });
   return token;
+}
+
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+  const db = getDb();
+  await db.session.deleteMany({ where: { userId } });
 }
 
 export async function getSessionUser(rawToken: string, now = new Date()) {

@@ -25,6 +25,7 @@ describe("F-01 Stage 2: rate limiting, anti-enumeration, and delivery safety", (
           { bucketKey: TEST_BUCKET },
           { bucketKey: { contains: "anon:" } },
           { bucketKey: { contains: "f01-s2-" } },
+          { bucketKey: { contains: DELIVERY_PHONE } },
         ],
       },
     });

@@ -196,6 +196,14 @@ describe("F-01 auth crypto and database flow", () => {
     const db = getDb();
     await db.user.deleteMany({ where: { contact: TEST_EMAIL } });
     await db.otpCode.deleteMany({ where: { contact: TEST_EMAIL } });
+    await db.rateLimitEvent.deleteMany({
+      where: {
+        OR: [
+          { bucketKey: { contains: TEST_EMAIL } },
+          { bucketKey: { contains: "anon:" } },
+        ],
+      },
+    });
 
     const sendRes = await sendCodePost(
       new Request("http://localhost/api/auth/send-code", {

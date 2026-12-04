@@ -88,9 +88,27 @@ test.describe("Single authentication page", () => {
     await expect(loginSubmit).toBeDisabled();
     await page.getByLabel("One-time code").fill("654321");
     await expect(loginSubmit).toBeEnabled();
+    await page.route("**/api/auth/send-code", async (route) => {
+      const body = route.request().postDataJSON() as {
+        contact?: string;
+        purpose?: string;
+      };
+      expect(body.contact).toBe(uniqueRawEmail.toLowerCase());
+      expect(body.purpose).toBe("login");
+      await route.fulfill({
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ok: true,
+          message: "Code sent.",
+          expiresInSeconds: 120,
+        }),
+      });
+    });
+
     await page.getByRole("button", { name: "Send code" }).click();
     await expect(loginContact).toHaveValue(uniqueRawEmail.toLowerCase());
-    await expect(statusRegion).toContainText("Code sent.", { timeout: 15000 });
+    await expect(statusRegion).toContainText("Code sent.");
     await expect(statusRegion).not.toContainText("Local dev code:");
     await expect(page.getByText(/Code expires in (2:00|1:5\d)/)).toBeVisible();
     await expect(

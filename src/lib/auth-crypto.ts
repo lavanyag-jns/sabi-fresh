@@ -31,8 +31,20 @@ export function generateOtpCode(): string {
   return crypto.randomInt(100000, 1000000).toString();
 }
 
+function getAuthSecret(): string {
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET is not configured");
+  }
+  return "sabi-local-dev-fallback-secret";
+}
+
 export function hashSecret(value: string): string {
-  return crypto.createHash("sha256").update(value).digest("hex");
+  return crypto
+    .createHmac("sha256", getAuthSecret())
+    .update(value)
+    .digest("hex");
 }
 
 export function generateSessionToken(): string {

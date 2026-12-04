@@ -56,6 +56,26 @@ describe("F-01 auth crypto and database flow", () => {
     (process.env as Record<string, string | undefined>).NODE_ENV = prev;
   });
 
+  it("keys hashSecret with AUTH_SECRET and requires it in production", () => {
+    const env = process.env as Record<string, string | undefined>;
+    const prevSecret = env.AUTH_SECRET;
+    const prevNodeEnv = env.NODE_ENV;
+    try {
+      env.AUTH_SECRET = "test-secret-one";
+      const h1 = hashSecret("123456");
+      env.AUTH_SECRET = "test-secret-two";
+      const h2 = hashSecret("123456");
+      expect(h1).not.toBe(h2);
+
+      delete env.AUTH_SECRET;
+      env.NODE_ENV = "production";
+      expect(() => hashSecret("123456")).toThrow("AUTH_SECRET");
+    } finally {
+      env.AUTH_SECRET = prevSecret;
+      env.NODE_ENV = prevNodeEnv;
+    }
+  });
+
   it("hashes OTPs in DB, enforces expiry, and locks out after 5 wrong codes for 15 minutes", async () => {
     const db = getDb();
     await db.otpCode.deleteMany({ where: { contact: LOCK_EMAIL } });

@@ -14,6 +14,7 @@ import {
   verifyOtpCode,
 } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { buildOtpEmail } from "@/lib/email-template";
 import { POST as signupPost } from "@/app/api/auth/signup/route";
 import { POST as loginPost } from "@/app/api/auth/login/route";
 import { POST as sendCodePost } from "@/app/api/auth/send-code/route";
@@ -44,6 +45,17 @@ describe("F-01 auth crypto and database flow", () => {
       contactType: "phone",
     });
     expect(normalizeContact("bad")).toBeNull();
+  });
+
+  it("builds a brand-consistent Sabi OTP email in plain text and HTML", () => {
+    const msg = buildOtpEmail("482910");
+    expect(msg.subject).toBe("Your Sabi sign-in code");
+    expect(msg.text).toContain("482910");
+    expect(msg.text).toContain("10 minutes");
+    expect(msg.html).toContain("Sabi");
+    expect(msg.html).toContain("482910");
+    expect(msg.html).toContain("#000000");
+    expect(msg.html).toContain("#ffffff");
   });
 
   it("never enables dev OTP preview in production", () => {

@@ -3,6 +3,7 @@ import { homeContent } from "@/content/home";
 import { navContent } from "@/content/nav";
 import { footerContent } from "@/content/footer";
 import { authContent } from "@/content/auth";
+import { emailContent } from "@/content/email";
 import { metaContent } from "@/content/meta";
 import { marketingContent } from "@/content/marketing";
 import { fleschKincaidGrade } from "../helpers/syllables";
@@ -33,6 +34,7 @@ describe("copy-grade", () => {
     ...navContent,
     ...footerContent,
     ...authContent,
+    ...emailContent,
     ...metaContent,
     ...flattenStrings(marketingContent as Record<string, unknown>),
   };

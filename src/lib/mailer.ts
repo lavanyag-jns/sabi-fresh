@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { buildOtpEmail } from "./email-template";
 
 export interface SmtpConfig {
   host: string;
@@ -44,11 +45,13 @@ export async function sendOtpEmail(to: string, code: string): Promise<boolean> {
     auth: { user: cfg.user, pass: cfg.pass },
   });
 
+  const email = buildOtpEmail(code);
   await transporter.sendMail({
     from: cfg.from,
     to,
-    subject: "Your Sabi sign-in code",
-    text: `Your Sabi one-time code is ${code}. It expires in 10 minutes.`,
+    subject: email.subject,
+    text: email.text,
+    html: email.html,
   });
   return true;
 }

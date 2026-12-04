@@ -102,6 +102,12 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.fieldError {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+  color: var(--color-text);
+}
+
 .input {
   width: 100%;
   min-height: var(--size-min-target);

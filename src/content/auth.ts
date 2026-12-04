@@ -26,6 +26,7 @@ export const authContent = {
   switchToLoginPrompt: "Have an account?",
   switchToLoginLink: "Log in",
   invalidContactError: "Enter a valid phone number or email.",
+  invalidEmailInline: "Enter a valid email address",
   consentRequiredError: "Tick both the 18+ and Terms boxes to sign up.",
   missingCodeError: "Send a code first, then enter it.",
   expiredCodeError: "That code expired. Request a new code.",

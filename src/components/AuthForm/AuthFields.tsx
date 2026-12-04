@@ -1,6 +1,7 @@
 "use client";
 
 import { authContent } from "@/content/auth";
+import { shouldShowEmailError } from "./authClient";
 import styles from "./AuthForm.module.css";
 
 export function ContactField({
@@ -10,6 +11,7 @@ export function ContactField({
   contact: string;
   onContactChange: (val: string) => void;
 }) {
+  const showEmailError = shouldShowEmailError(contact);
   return (
     <div className={styles.field}>
       <label htmlFor="auth-contact" className={styles.label}>
@@ -22,9 +24,16 @@ export function ContactField({
         className={styles.input}
         value={contact}
         onChange={(e) => onContactChange(e.target.value)}
+        aria-invalid={showEmailError || undefined}
+        aria-describedby={showEmailError ? "auth-contact-error" : undefined}
         autoFocus
         required
       />
+      {showEmailError ? (
+        <p id="auth-contact-error" className={styles.fieldError} role="alert">
+          {authContent.invalidEmailInline}
+        </p>
+      ) : null}
     </div>
   );
 }

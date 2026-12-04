@@ -33,7 +33,12 @@ test.describe("Single authentication page", () => {
 
     const signupSubmit = page.getByRole("button", { name: "Sign up" });
     await expect(signupSubmit).toBeDisabled();
+    await contactInput.fill("student@school");
+    await expect(page.getByText("Enter a valid email address")).toBeVisible();
+    await expect(contactInput).toHaveAttribute("aria-invalid", "true");
     await contactInput.fill("student@school.edu.ng");
+    await expect(page.getByText("Enter a valid email address")).toHaveCount(0);
+    await expect(contactInput).not.toHaveAttribute("aria-invalid");
     await codeInput.fill("123456");
     await expect(signupSubmit).toBeDisabled();
     await page.getByLabel("I am 18 or older").check();

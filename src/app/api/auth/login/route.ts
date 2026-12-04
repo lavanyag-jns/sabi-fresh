@@ -6,13 +6,8 @@ import {
   verifyOtpCode,
   type OtpVerifyResult,
 } from "@/lib/auth";
-import { normalizeContact } from "@/lib/auth-crypto";
+import { loginSchema } from "@/lib/auth-schemas";
 import { getDb } from "@/lib/db";
-
-interface LoginBody {
-  contact?: unknown;
-  code?: unknown;
-}
 
 function otpErrorResponse(
   reason: Extract<OtpVerifyResult, { ok: false }>["reason"]
@@ -32,9 +27,9 @@ function otpErrorResponse(
 }
 
 export async function POST(request: Request) {
-  let body: LoginBody;
+  let body: unknown;
   try {
-    body = (await request.json()) as LoginBody;
+    body = await request.json();
   } catch {
     return NextResponse.json(
       { error: authContent.invalidContactError },
@@ -42,18 +37,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed =
-    typeof body.contact === "string" ? normalizeContact(body.contact) : null;
-  if (!parsed || typeof body.code !== "string") {
-    return NextResponse.json(
-      { error: authContent.invalidContactError },
-      { status: 400 }
-    );
+  const parsed = loginSchema.safeParse(body);
+  if (!parsed.success) {
+    const message =
+      parsed.error.issues[0]?.message ?? authContent.invalidContactError;
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 
   const db = getDb();
   const user = await db.user.findUnique({
-    where: { contact: parsed.contact },
+    where: { contact: parsed.data.contact.contact },
     select: { id: true, contact: true, contactType: true },
   });
   if (!user) {
@@ -63,7 +56,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const verified = await verifyOtpCode(parsed.contact, body.code);
+  const verified = await verifyOtpCode(
+    parsed.data.contact.contact,
+    parsed.data.code
+  );
   if (!verified.ok) return otpErrorResponse(verified.reason);
 
   const token = await createSession(user.id);

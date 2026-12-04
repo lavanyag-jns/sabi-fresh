@@ -1,26 +1,9 @@
 import { authContent } from "@/content/auth";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const EMAIL_INTENT_RE = /[a-zA-Z@]/;
-const PHONE_RE = /^\+?[0-9]{7,15}$/;
-const CODE_RE = /^[0-9]{6}$/;
-
-export function isValidContact(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!trimmed) return false;
-  if (trimmed.includes("@")) return EMAIL_RE.test(trimmed.toLowerCase());
-  return PHONE_RE.test(trimmed.replace(/[\s()-]/g, ""));
-}
-
-export function shouldShowEmailError(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!trimmed || !EMAIL_INTENT_RE.test(trimmed)) return false;
-  return !EMAIL_RE.test(trimmed.toLowerCase());
-}
-
-export function isValidCode(raw: string): boolean {
-  return CODE_RE.test(raw.trim());
-}
+export {
+  isValidCode,
+  isValidContact,
+  shouldShowEmailError,
+} from "@/lib/auth-schemas";
 
 export interface AuthUser {
   id: string;

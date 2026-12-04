@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { authContent } from "@/content/auth";
 import { requestOtpCode } from "@/lib/auth";
-import { isDevOtpPreviewEnabled, normalizeContact } from "@/lib/auth-crypto";
+import { isDevOtpPreviewEnabled } from "@/lib/auth-crypto";
+import { sendCodeSchema } from "@/lib/auth-schemas";
 
 export async function POST(request: Request) {
-  let body: { contact?: unknown };
+  let body: unknown;
   try {
-    body = (await request.json()) as { contact?: unknown };
+    body = await request.json();
   } catch {
     return NextResponse.json(
       { error: authContent.invalidContactError },
@@ -14,16 +15,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed =
-    typeof body.contact === "string" ? normalizeContact(body.contact) : null;
-  if (!parsed) {
+  const parsed = sendCodeSchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json(
       { error: authContent.invalidContactError },
       { status: 400 }
     );
   }
 
-  const result = await requestOtpCode(parsed.contact);
+  const result = await requestOtpCode(parsed.data.contact.contact);
   if (!result.ok) {
     return NextResponse.json(
       { error: authContent.lockedOutError },

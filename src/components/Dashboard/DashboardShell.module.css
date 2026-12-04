@@ -1,0 +1,218 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.mobileBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--size-border-width) solid var(--color-border);
+}
+
+.brandLink {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-heading);
+  text-decoration: none;
+  color: var(--color-text);
+  min-height: var(--size-min-target);
+  display: inline-flex;
+  align-items: center;
+}
+
+.menuBtn {
+  min-height: var(--size-min-target);
+  padding: var(--space-2) var(--space-4);
+  border: var(--size-border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.sidebar {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  border-bottom: var(--size-border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
+.sidebarOpen {
+  display: flex;
+}
+
+.desktopBrand {
+  display: none;
+}
+
+.navList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-min-target);
+  padding: var(--space-2) var(--space-3);
+  border: var(--size-border-width) solid var(--color-border);
+  text-decoration: none;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  font-weight: var(--font-weight-semibold);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.navLink:hover {
+  background-color: var(--color-nav-hover-bg);
+  color: var(--color-nav-hover-text);
+}
+
+.navLinkActive {
+  background-color: var(--color-nav-active-bg);
+  color: var(--color-nav-active-text);
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--space-6) var(--space-4);
+  gap: var(--space-8);
+}
+
+.emptyState {
+  max-width: 680px;
+  width: 100%;
+  margin: var(--space-6) auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.heading {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-heading);
+  letter-spacing: var(--letter-spacing-heading);
+  margin: 0;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: var(--font-size-base);
+}
+
+.examplesTitle {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  margin: var(--space-4) 0 0;
+}
+
+.exampleList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+.exampleItem {
+  padding: var(--space-3) var(--space-4);
+  border: var(--size-border-width) solid var(--color-border);
+  font-size: var(--font-size-sm);
+}
+
+.composer {
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.composerLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.composerRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.composerInput {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--size-min-target);
+  padding: var(--space-2) var(--space-3);
+  border: var(--size-border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.sendBtn {
+  min-height: var(--size-min-target);
+  padding: var(--space-2) var(--space-5);
+  border: var(--size-border-width) dashed var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: not-allowed;
+}
+
+.composerNote {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+@media (min-width: 768px) {
+  .shell {
+    flex-direction: row;
+  }
+
+  .mobileBar {
+    display: none;
+  }
+
+  .sidebar {
+    display: flex;
+    width: 240px;
+    flex-shrink: 0;
+    border-bottom: 0;
+    border-right: var(--size-border-width) solid var(--color-border);
+    padding: var(--space-6) var(--space-4);
+  }
+
+  .desktopBrand {
+    display: inline-flex;
+  }
+
+  .main {
+    padding: var(--space-8);
+  }
+
+  .exampleList {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

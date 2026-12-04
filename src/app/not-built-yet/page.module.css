@@ -1,0 +1,59 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+}
+
+.card {
+  max-width: 480px;
+  width: 100%;
+  padding: var(--space-8) var(--space-6);
+  border: var(--size-border-width) solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.heading {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-heading);
+  letter-spacing: var(--letter-spacing-heading);
+  margin: 0;
+}
+
+.body {
+  margin: 0;
+  font-size: var(--font-size-base);
+}
+
+.backLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-min-target);
+  padding: var(--space-2) var(--space-5);
+  border: var(--size-border-width) solid var(--color-border);
+  background-color: var(--color-action-bg);
+  color: var(--color-action-text);
+  text-decoration: none;
+  font-weight: var(--font-weight-semibold);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.backLink:hover {
+  background-color: var(--color-action-hover-bg);
+  color: var(--color-action-hover-text);
+}

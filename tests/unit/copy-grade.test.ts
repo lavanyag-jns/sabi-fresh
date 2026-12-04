@@ -3,6 +3,7 @@ import { homeContent } from "@/content/home";
 import { navContent } from "@/content/nav";
 import { footerContent } from "@/content/footer";
 import { authContent } from "@/content/auth";
+import { dashboardContent } from "@/content/dashboard";
 import { emailContent } from "@/content/email";
 import { metaContent } from "@/content/meta";
 import { marketingContent } from "@/content/marketing";
@@ -34,6 +35,7 @@ describe("copy-grade", () => {
     ...navContent,
     ...footerContent,
     ...authContent,
+    ...dashboardContent,
     ...emailContent,
     ...metaContent,
     ...flattenStrings(marketingContent as Record<string, unknown>),

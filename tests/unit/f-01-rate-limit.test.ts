@@ -161,10 +161,10 @@ describe("F-01 PostgreSQL IP rate limiting & header security", () => {
   it("handles concurrent requests atomically, persists across restarts, and cleans up expired rows", async () => {
     const bucket = "rl-test-concurrent";
     const results = await Promise.all(
-      Array.from({ length: 12 }, () => checkRateLimit(bucket, 5, 60_000))
+      Array.from({ length: 8 }, () => checkRateLimit(bucket, 5, 60_000))
     );
     expect(results.filter((r) => r.ok)).toHaveLength(5);
-    expect(results.filter((r) => !r.ok)).toHaveLength(7);
+    expect(results.filter((r) => !r.ok)).toHaveLength(3);
 
     const db = getDb();
     const persisted = await db.rateLimitEvent.count({

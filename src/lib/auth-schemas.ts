@@ -16,6 +16,7 @@ export const phoneSchema = z
 export const contactSchema = z
   .string()
   .trim()
+  .toLowerCase()
   .min(1, authContent.invalidContactError)
   .transform((val, ctx) => {
     if (val.includes("@")) {
@@ -36,6 +37,7 @@ export const contactSchema = z
 export const otpCodeSchema = z
   .string()
   .trim()
+  .toLowerCase()
   .regex(CODE_RE, authContent.invalidCodeError);
 
 export const sendCodeSchema = z.object({

@@ -106,6 +106,20 @@ function formatCodeNotice(message: string, devCode?: string): string {
     : message;
 }
 
+function normalizeField(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function submitAuthForm(form: typeof INITIAL_FORM, isSignup: boolean) {
+  const normalized = {
+    contact: normalizeField(form.contact),
+    code: normalizeField(form.code),
+  };
+  const url = isSignup ? "/api/auth/signup" : "/api/auth/login";
+  const body = isSignup ? { ...form, ...normalized } : normalized;
+  return { normalized, promise: postAuth(url, body) };
+}
+
 function useAuthFormState(
   mode: AuthMode,
   onAuthenticated: (user: AuthUser) => void
@@ -118,7 +132,7 @@ function useAuthFormState(
     setForm((prev) => ({ ...prev, ...patch }));
 
   const handleSendCode = async () => {
-    const contact = form.contact.trim();
+    const contact = normalizeField(form.contact);
     update({ contact });
     const res = await postSendCode(contact);
     if (res.ok) setCodeSent(true);
@@ -127,11 +141,9 @@ function useAuthFormState(
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = { contact: form.contact.trim(), code: form.code.trim() };
-    update(trimmed);
-    const url = isSignup ? "/api/auth/signup" : "/api/auth/login";
-    const body = isSignup ? { ...form, ...trimmed } : trimmed;
-    const res = await postAuth(url, body);
+    const { normalized, promise } = submitAuthForm(form, isSignup);
+    update(normalized);
+    const res = await promise;
     if (res.ok && res.user) onAuthenticated(res.user);
     else setNotice(res.error ?? authContent.serverError);
   };

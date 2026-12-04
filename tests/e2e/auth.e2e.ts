@@ -83,14 +83,14 @@ test.describe("Single authentication page", () => {
     await page
       .getByLabel("Phone number or email")
       .fill("e2e-student@example.invalid");
-    await page
-      .getByLabel("Phone number or email")
-      .fill("e2e-student@example.invalid");
+    const loginContact = page.getByLabel("Phone number or email");
+    await loginContact.fill("E2E-Student@Example.INVALID");
     const loginSubmit = page.getByRole("button", { name: "Log in" });
     await expect(loginSubmit).toBeDisabled();
     await page.getByLabel("One-time code").fill("654321");
     await expect(loginSubmit).toBeEnabled();
     await page.getByRole("button", { name: "Send code" }).click();
+    await expect(loginContact).toHaveValue("e2e-student@example.invalid");
     await expect(statusRegion).toContainText("Code sent.");
     await expect(statusRegion).not.toContainText("Local dev code:");
     await expect(

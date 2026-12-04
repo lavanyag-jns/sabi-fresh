@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth";
 import { loginSchema } from "@/lib/auth-schemas";
 import { getDb } from "@/lib/db";
+import { enforceAuthRateLimit } from "@/lib/rate-limit";
 
 function otpErrorResponse(
   reason: Extract<OtpVerifyResult, { ok: false }>["reason"]
@@ -26,27 +27,53 @@ function otpErrorResponse(
   return NextResponse.json({ error: map[reason] }, { status: 400 });
 }
 
-export async function POST(request: Request) {
+async function parseLoginBody(request: Request) {
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json(
-      { error: authContent.invalidContactError },
-      { status: 400 }
-    );
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { error: authContent.invalidContactError },
+        { status: 400 }
+      ),
+    };
   }
-
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
     const message =
       parsed.error.issues[0]?.message ?? authContent.invalidContactError;
-    return NextResponse.json({ error: message }, { status: 400 });
+    return {
+      ok: false as const,
+      response: NextResponse.json({ error: message }, { status: 400 }),
+    };
   }
+  return { ok: true as const, data: parsed.data };
+}
+
+export async function POST(request: Request) {
+  const input = await parseLoginBody(request);
+  if (!input.ok) return input.response;
+
+  const { contact } = input.data.contact;
+  const limit = enforceAuthRateLimit(request, "login", contact);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: authContent.rateLimitedError },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
+    );
+  }
+
+  const verified = await verifyOtpCode(contact, input.data.code);
+  if (!verified.ok) return otpErrorResponse(verified.reason);
 
   const db = getDb();
   const user = await db.user.findUnique({
-    where: { contact: parsed.data.contact.contact },
+    where: { contact },
     select: { id: true, contact: true, contactType: true },
   });
   if (!user) {
@@ -55,12 +82,6 @@ export async function POST(request: Request) {
       { status: 404 }
     );
   }
-
-  const verified = await verifyOtpCode(
-    parsed.data.contact.contact,
-    parsed.data.code
-  );
-  if (!verified.ok) return otpErrorResponse(verified.reason);
 
   const token = await createSession(user.id);
   const response = NextResponse.json({ user });

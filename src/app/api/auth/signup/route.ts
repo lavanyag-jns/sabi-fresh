@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth";
 import { signupSchema } from "@/lib/auth-schemas";
 import { getDb } from "@/lib/db";
+import { enforceAuthRateLimit } from "@/lib/rate-limit";
 
 function otpErrorResponse(
   reason: Extract<OtpVerifyResult, { ok: false }>["reason"]
@@ -56,6 +57,20 @@ export async function POST(request: Request) {
   if (!input.ok) return input.response;
 
   const { contact, contactType } = input.data.contact;
+  const limit = enforceAuthRateLimit(request, "signup", contact);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: authContent.rateLimitedError },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
+    );
+  }
+
+  const verified = await verifyOtpCode(contact, input.data.code);
+  if (!verified.ok) return otpErrorResponse(verified.reason);
+
   const db = getDb();
   const existing = await db.user.findUnique({ where: { contact } });
   if (existing) {
@@ -64,9 +79,6 @@ export async function POST(request: Request) {
       { status: 409 }
     );
   }
-
-  const verified = await verifyOtpCode(contact, input.data.code);
-  if (!verified.ok) return otpErrorResponse(verified.reason);
 
   const user = await db.user.create({
     data: {

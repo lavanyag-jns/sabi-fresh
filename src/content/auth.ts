@@ -33,6 +33,9 @@ export const authContent = {
   invalidCodeError: "That code is wrong. Try again.",
   lockedOutError: "Too many wrong codes. Wait 15 minutes and try again.",
   resendCooldownError: "Please wait a minute before asking for a new code.",
+  rateLimitedError: "Too many requests. Please wait and try again.",
+  deliveryUnavailableError:
+    "We could not send your code right now. Try again later.",
   accountExistsError: "This account exists. Switch to Log in.",
   accountNotFoundError: "No account found. Switch to Sign up.",
   serverError: "Something went wrong. Please try again.",

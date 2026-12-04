@@ -9,6 +9,11 @@ import {
 import { loginSchema } from "@/lib/auth-schemas";
 import { getDb } from "@/lib/db";
 import { enforceAuthRateLimit } from "@/lib/rate-limit";
+import {
+  forbiddenOriginResponse,
+  isSameOriginRequest,
+  NO_STORE_HEADERS,
+} from "@/lib/request-security";
 
 function otpErrorResponse(
   reason: Extract<OtpVerifyResult, { ok: false }>["reason"]
@@ -53,6 +58,7 @@ async function parseLoginBody(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) return forbiddenOriginResponse();
   const input = await parseLoginBody(request);
   if (!input.ok) return input.response;
 
@@ -84,7 +90,7 @@ export async function POST(request: Request) {
   }
 
   const token = await createSession(user.id);
-  const response = NextResponse.json({ user });
+  const response = NextResponse.json({ user }, { headers: NO_STORE_HEADERS });
   response.cookies.set(buildSessionCookie(token));
   return response;
 }

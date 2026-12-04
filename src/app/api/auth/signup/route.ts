@@ -9,6 +9,11 @@ import {
 import { signupSchema } from "@/lib/auth-schemas";
 import { getDb } from "@/lib/db";
 import { enforceAuthRateLimit } from "@/lib/rate-limit";
+import {
+  forbiddenOriginResponse,
+  isSameOriginRequest,
+  NO_STORE_HEADERS,
+} from "@/lib/request-security";
 
 function otpErrorResponse(
   reason: Extract<OtpVerifyResult, { ok: false }>["reason"]
@@ -52,21 +57,24 @@ async function parseSignupBody(request: Request) {
   return { ok: true as const, data: parsed.data };
 }
 
+function rateLimitResponse(retryAfterSeconds: number) {
+  return NextResponse.json(
+    { error: authContent.rateLimitedError },
+    {
+      status: 429,
+      headers: { "Retry-After": String(retryAfterSeconds) },
+    }
+  );
+}
+
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) return forbiddenOriginResponse();
   const input = await parseSignupBody(request);
   if (!input.ok) return input.response;
 
   const { contact, contactType } = input.data.contact;
   const limit = enforceAuthRateLimit(request, "signup", contact);
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: authContent.rateLimitedError },
-      {
-        status: 429,
-        headers: { "Retry-After": String(limit.retryAfterSeconds) },
-      }
-    );
-  }
+  if (!limit.ok) return rateLimitResponse(limit.retryAfterSeconds);
 
   const verified = await verifyOtpCode(contact, input.data.code);
   if (!verified.ok) return otpErrorResponse(verified.reason);
@@ -91,7 +99,10 @@ export async function POST(request: Request) {
   });
 
   const token = await createSession(user.id);
-  const response = NextResponse.json({ user }, { status: 201 });
+  const response = NextResponse.json(
+    { user },
+    { status: 201, headers: NO_STORE_HEADERS }
+  );
   response.cookies.set(buildSessionCookie(token));
   return response;
 }

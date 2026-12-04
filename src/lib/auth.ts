@@ -183,9 +183,15 @@ export async function revokeSession(rawToken: string): Promise<void> {
   });
 }
 
+export function getSessionCookieName(): string {
+  return process.env.NODE_ENV === "production"
+    ? "__Host-sabi_session"
+    : SESSION_COOKIE_NAME;
+}
+
 export function buildSessionCookie(token: string) {
   return {
-    name: SESSION_COOKIE_NAME,
+    name: getSessionCookieName(),
     value: token,
     httpOnly: true,
     sameSite: "lax" as const,
@@ -197,7 +203,7 @@ export function buildSessionCookie(token: string) {
 
 export function buildClearedSessionCookie() {
   return {
-    name: SESSION_COOKIE_NAME,
+    name: getSessionCookieName(),
     value: "",
     httpOnly: true,
     sameSite: "lax" as const,

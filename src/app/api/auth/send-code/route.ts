@@ -5,6 +5,11 @@ import { isDevOtpPreviewEnabled } from "@/lib/auth-crypto";
 import { sendCodeSchema } from "@/lib/auth-schemas";
 import { sendOtpEmail } from "@/lib/mailer";
 import { enforceAuthRateLimit } from "@/lib/rate-limit";
+import {
+  forbiddenOriginResponse,
+  isSameOriginRequest,
+  NO_STORE_HEADERS,
+} from "@/lib/request-security";
 
 function rateLimitResponse(error: string, retryAfterSeconds: number) {
   return NextResponse.json(
@@ -51,6 +56,7 @@ async function parseSendCodeBody(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) return forbiddenOriginResponse();
   const contactInfo = await parseSendCodeBody(request);
   if (!contactInfo) {
     const ipLimit = enforceAuthRateLimit(request, "send-code");
@@ -91,5 +97,5 @@ export async function POST(request: Request) {
     message: authContent.codeSentNotice,
   };
   if (isDevOtpPreviewEnabled()) payload.devCode = result.code;
-  return NextResponse.json(payload);
+  return NextResponse.json(payload, { headers: NO_STORE_HEADERS });
 }

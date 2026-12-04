@@ -36,10 +36,14 @@ test.describe("Single authentication page", () => {
     await contactInput.fill("student@school");
     await expect(page.getByText("Enter a valid email address")).toBeVisible();
     await expect(contactInput).toHaveAttribute("aria-invalid", "true");
-    await contactInput.fill("student@school.edu.ng");
+    await contactInput.fill("  student@school.edu.ng  ");
+    await codeInput.focus();
+    await expect(contactInput).toHaveValue("student@school.edu.ng");
     await expect(page.getByText("Enter a valid email address")).toHaveCount(0);
     await expect(contactInput).not.toHaveAttribute("aria-invalid");
-    await codeInput.fill("123456");
+    await codeInput.fill("  123456  ");
+    await codeInput.blur();
+    await expect(codeInput).toHaveValue("123456");
     await expect(signupSubmit).toBeDisabled();
     await page.getByLabel("I am 18 or older").check();
     await page.getByLabel("I accept the Terms and Privacy Notice").check();

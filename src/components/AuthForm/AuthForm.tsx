@@ -100,6 +100,12 @@ function canSubmitForm(form: typeof INITIAL_FORM, isSignup: boolean): boolean {
   return validInputs && form.isAdult && form.acceptedTerms;
 }
 
+function formatCodeNotice(message: string, devCode?: string): string {
+  return devCode
+    ? `${message} ${authContent.devCodePrefix} ${devCode}`
+    : message;
+}
+
 function useAuthFormState(
   mode: AuthMode,
   onAuthenticated: (user: AuthUser) => void
@@ -112,30 +118,32 @@ function useAuthFormState(
     setForm((prev) => ({ ...prev, ...patch }));
 
   const handleSendCode = async () => {
-    const res = await postSendCode(form.contact);
+    const contact = form.contact.trim();
+    update({ contact });
+    const res = await postSendCode(contact);
     if (res.ok) setCodeSent(true);
-    const dev = res.devCode
-      ? ` ${authContent.devCodePrefix} ${res.devCode}`
-      : "";
-    setNotice(`${res.message}${dev}`);
+    setNotice(formatCodeNotice(res.message, res.devCode));
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const trimmed = { contact: form.contact.trim(), code: form.code.trim() };
+    update(trimmed);
     const url = isSignup ? "/api/auth/signup" : "/api/auth/login";
-    const body = isSignup ? form : { contact: form.contact, code: form.code };
+    const body = isSignup ? { ...form, ...trimmed } : trimmed;
     const res = await postAuth(url, body);
     if (res.ok && res.user) onAuthenticated(res.user);
     else setNotice(res.error ?? authContent.serverError);
   };
 
+  const canSubmit = canSubmitForm(form, isSignup);
   return {
     form,
     update,
     codeSent,
     notice,
     isSignup,
-    canSubmit: canSubmitForm(form, isSignup),
+    canSubmit,
     handleSendCode,
     handleSubmit,
   };

@@ -24,6 +24,7 @@ export function ContactField({
         className={styles.input}
         value={contact}
         onChange={(e) => onContactChange(e.target.value)}
+        onBlur={() => onContactChange(contact.trim())}
         aria-invalid={showEmailError || undefined}
         aria-describedby={showEmailError ? "auth-contact-error" : undefined}
         autoFocus
@@ -63,6 +64,7 @@ export function CodeField({
           className={styles.input}
           value={code}
           onChange={(e) => onCodeChange(e.target.value)}
+          onBlur={() => onCodeChange(code.trim())}
           required
         />
         <button

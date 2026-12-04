@@ -9,6 +9,7 @@ export const dashboardContent = {
   navHistory: "History",
   navStudyMode: "Study mode",
   navSettings: "Settings",
+  logoutButton: "Log out",
   emptyHeading: "What do you want to study today?",
   emptySubtitle: "Ask a question or pick one below.",
   examplesHeading: "Example questions",

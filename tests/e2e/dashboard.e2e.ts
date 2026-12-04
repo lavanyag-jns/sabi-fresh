@@ -44,5 +44,13 @@ test.describe("Dashboard shell and shared stub", () => {
 
     await page.getByRole("link", { name: "Back to dashboard" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
+
+    if (isMobile) {
+      await page.getByRole("button", { name: "Menu" }).click();
+    }
+    const logoutBtn = page.getByRole("button", { name: "Log out" });
+    await expect(logoutBtn).toBeVisible();
+    await logoutBtn.click();
+    await expect(page).toHaveURL(/\/auth$/);
   });
 });

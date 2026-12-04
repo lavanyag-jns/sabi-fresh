@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { logoutAction } from "@/app/dashboard/actions";
 import { dashboardContent } from "@/content/dashboard";
 import styles from "./DashboardShell.module.css";
 
@@ -58,6 +59,11 @@ function Sidebar({ isOpen }: { isOpen: boolean }) {
           ))}
         </ul>
       </nav>
+      <form action={logoutAction} className={styles.logoutForm}>
+        <button type="submit" className={styles.logoutBtn}>
+          {dashboardContent.logoutButton}
+        </button>
+      </form>
     </aside>
   );
 }

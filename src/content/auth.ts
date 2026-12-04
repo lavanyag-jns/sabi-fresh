@@ -32,6 +32,7 @@ export const authContent = {
   expiredCodeError: "That code expired. Request a new code.",
   invalidCodeError: "That code is wrong. Try again.",
   lockedOutError: "Too many wrong codes. Wait 15 minutes and try again.",
+  resendCooldownError: "Please wait a minute before asking for a new code.",
   accountExistsError: "This account exists. Switch to Log in.",
   accountNotFoundError: "No account found. Switch to Sign up.",
   serverError: "Something went wrong. Please try again.",

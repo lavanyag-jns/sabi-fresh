@@ -1,14 +1,17 @@
 import fs from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import {
+  hashOtpCode,
   hashSecret,
   isDevOtpPreviewEnabled,
   normalizeContact,
+  safeEqualHex,
 } from "@/lib/auth-crypto";
 import {
   createSession,
   getSessionUser,
   MAX_OTP_ATTEMPTS,
+  OTP_RESEND_COOLDOWN_MS,
   requestOtpCode,
   revokeSession,
   verifyOtpCode,
@@ -26,11 +29,12 @@ if (fs.existsSync(".env.local")) {
 const TEST_EMAIL = "f01-test-student@example.invalid";
 const LOCK_EMAIL = "f01-lock-student@example.invalid";
 const EXPIRE_EMAIL = "f01-expire-student@example.invalid";
+const HARDEN_EMAIL = "f01-harden-student@example.invalid";
 
 describe("F-01 auth crypto and database flow", () => {
   afterAll(async () => {
     const db = getDb();
-    const contacts = [TEST_EMAIL, LOCK_EMAIL, EXPIRE_EMAIL];
+    const contacts = [TEST_EMAIL, LOCK_EMAIL, EXPIRE_EMAIL, HARDEN_EMAIL];
     await db.user.deleteMany({ where: { contact: { in: contacts } } });
     await db.otpCode.deleteMany({ where: { contact: { in: contacts } } });
   });
@@ -82,6 +86,14 @@ describe("F-01 auth crypto and database flow", () => {
       delete env.AUTH_SECRET;
       env.NODE_ENV = "production";
       expect(() => hashSecret("123456")).toThrow("AUTH_SECRET");
+      env.AUTH_SECRET = "short-secret";
+      expect(() => hashSecret("123456")).toThrow("AUTH_SECRET");
+      env.AUTH_SECRET = "a".repeat(32);
+      expect(hashOtpCode("a@uni.ng", "123456")).not.toBe(
+        hashOtpCode("b@uni.ng", "123456")
+      );
+      expect(safeEqualHex(h1, h1)).toBe(true);
+      expect(safeEqualHex(h1, h2)).toBe(false);
     } finally {
       env.AUTH_SECRET = prevSecret;
       env.NODE_ENV = prevNodeEnv;
@@ -101,7 +113,7 @@ describe("F-01 auth crypto and database flow", () => {
       orderBy: { createdAt: "desc" },
     });
     expect(stored).not.toBeNull();
-    expect(stored?.codeHash).toBe(hashSecret(issued.code));
+    expect(stored?.codeHash).toBe(hashOtpCode(LOCK_EMAIL, issued.code));
     expect(stored?.codeHash).not.toBe(issued.code);
 
     for (let i = 0; i < MAX_OTP_ATTEMPTS - 1; i++) {
@@ -125,6 +137,52 @@ describe("F-01 auth crypto and database flow", () => {
     const future = new Date(Date.now() + 11 * 60 * 1000);
     const res = await verifyOtpCode(EXPIRE_EMAIL, issued.code, future);
     expect(res).toEqual({ ok: false, reason: "expired" });
+  });
+
+  it("enforces resend cooldown, invalidates prior OTPs, stops replay, and locks across resends", async () => {
+    const db = getDb();
+    await db.otpCode.deleteMany({ where: { contact: HARDEN_EMAIL } });
+    const t0 = new Date();
+    const first = await requestOtpCode(HARDEN_EMAIL, t0);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+
+    const tooSoon = await requestOtpCode(
+      HARDEN_EMAIL,
+      new Date(t0.getTime() + 10_000)
+    );
+    expect(tooSoon.ok).toBe(false);
+    if (!tooSoon.ok) expect(tooSoon.reason).toBe("cooldown");
+
+    const t1 = new Date(t0.getTime() + OTP_RESEND_COOLDOWN_MS + 1000);
+    const second = await requestOtpCode(HARDEN_EMAIL, t1);
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+
+    const [r1, r2] = await Promise.all([
+      verifyOtpCode(HARDEN_EMAIL, second.code, t1),
+      verifyOtpCode(HARDEN_EMAIL, second.code, t1),
+    ]);
+    expect([r1.ok, r2.ok].filter(Boolean)).toHaveLength(1);
+    expect(await verifyOtpCode(HARDEN_EMAIL, first.code, t1)).toEqual({
+      ok: false,
+      reason: "missing",
+    });
+
+    const t2 = new Date(t1.getTime() + OTP_RESEND_COOLDOWN_MS + 1000);
+    expect((await requestOtpCode(HARDEN_EMAIL, t2)).ok).toBe(true);
+    for (let i = 0; i < MAX_OTP_ATTEMPTS - 1; i++) {
+      expect(await verifyOtpCode(HARDEN_EMAIL, "000000", t2)).toEqual({
+        ok: false,
+        reason: "invalid",
+      });
+    }
+    const t3 = new Date(t2.getTime() + OTP_RESEND_COOLDOWN_MS + 1000);
+    expect((await requestOtpCode(HARDEN_EMAIL, t3)).ok).toBe(true);
+    expect(await verifyOtpCode(HARDEN_EMAIL, "000000", t3)).toEqual({
+      ok: false,
+      reason: "locked",
+    });
   });
 
   it("enforces 18+ and Terms on signup and completes full signup, login, and session lifecycle", async () => {
@@ -155,7 +213,8 @@ describe("F-01 auth crypto and database flow", () => {
     );
     expect(noConsentRes.status).toBe(400);
 
-    const issued = await requestOtpCode(TEST_EMAIL);
+    const tAfterSend = new Date(Date.now() + OTP_RESEND_COOLDOWN_MS + 1000);
+    const issued = await requestOtpCode(TEST_EMAIL, tAfterSend);
     expect(issued.ok).toBe(true);
     if (!issued.ok) return;
 
@@ -176,7 +235,10 @@ describe("F-01 auth crypto and database flow", () => {
     expect(setCookie).toContain("sabi_session=");
     expect(setCookie.toLowerCase()).toContain("httponly");
 
-    const loginOtp = await requestOtpCode(TEST_EMAIL);
+    const tAfterSignup = new Date(
+      tAfterSend.getTime() + OTP_RESEND_COOLDOWN_MS + 1000
+    );
+    const loginOtp = await requestOtpCode(TEST_EMAIL, tAfterSignup);
     expect(loginOtp.ok).toBe(true);
     if (!loginOtp.ok) return;
 

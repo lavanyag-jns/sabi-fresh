@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 test.describe("Single authentication page", () => {
   test("renders signup and login forms conditionally on /auth with dynamic titles and axe", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.goto("/auth");
     await expect(page).toHaveURL(/\/auth$/);
     await expect(page).toHaveTitle("Sign up | Sabi");
@@ -80,17 +80,16 @@ test.describe("Single authentication page", () => {
     await expect(page.getByLabel("Phone number or email")).toBeFocused();
     await expect(page.getByLabel("I am 18 or older")).toHaveCount(0);
 
-    await page
-      .getByLabel("Phone number or email")
-      .fill("e2e-student@example.invalid");
+    const slug = testInfo.project.name.toLowerCase().replace(/\s+/g, "-");
+    const uniqueRawEmail = `E2E-${slug}-${Date.now()}@Example.INVALID`;
     const loginContact = page.getByLabel("Phone number or email");
-    await loginContact.fill("E2E-Student@Example.INVALID");
+    await loginContact.fill(uniqueRawEmail);
     const loginSubmit = page.getByRole("button", { name: "Log in" });
     await expect(loginSubmit).toBeDisabled();
     await page.getByLabel("One-time code").fill("654321");
     await expect(loginSubmit).toBeEnabled();
     await page.getByRole("button", { name: "Send code" }).click();
-    await expect(loginContact).toHaveValue("e2e-student@example.invalid");
+    await expect(loginContact).toHaveValue(uniqueRawEmail.toLowerCase());
     await expect(statusRegion).toContainText("Code sent.");
     await expect(statusRegion).not.toContainText("Local dev code:");
     await expect(

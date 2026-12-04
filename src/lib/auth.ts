@@ -2,14 +2,21 @@ import { getDb } from "./db";
 import {
   generateOtpCode,
   generateSessionToken,
+  hashOtpCode,
   hashSecret,
+  safeEqualHex,
 } from "./auth-crypto";
 
 export const OTP_TTL_MS = 10 * 60 * 1000;
+export const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 export const LOCKOUT_MS = 15 * 60 * 1000;
 export const MAX_OTP_ATTEMPTS = 5;
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const SESSION_COOKIE_NAME = "sabi_session";
+
+export type OtpRequestResult =
+  | { ok: true; code: string }
+  | { ok: false; reason: "locked" | "cooldown"; retryAfterSeconds: number };
 
 export type OtpVerifyResult =
   | { ok: true }
@@ -28,23 +35,89 @@ export async function findActiveLockout(
   return locked?.lockedUntil ?? null;
 }
 
+async function findCooldownRemainingMs(
+  contact: string,
+  now: Date
+): Promise<number> {
+  const db = getDb();
+  const latest = await db.otpCode.findFirst({
+    where: { contact },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  if (!latest) return 0;
+  const elapsed = now.getTime() - latest.createdAt.getTime();
+  return elapsed < OTP_RESEND_COOLDOWN_MS
+    ? OTP_RESEND_COOLDOWN_MS - elapsed
+    : 0;
+}
+
 export async function requestOtpCode(
   contact: string,
   now = new Date()
-): Promise<{ ok: true; code: string } | { ok: false; lockedUntil: Date }> {
+): Promise<OtpRequestResult> {
   const lockedUntil = await findActiveLockout(contact, now);
-  if (lockedUntil) return { ok: false, lockedUntil };
+  if (lockedUntil) {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((lockedUntil.getTime() - now.getTime()) / 1000)
+    );
+    return { ok: false, reason: "locked", retryAfterSeconds };
+  }
+
+  const cooldownMs = await findCooldownRemainingMs(contact, now);
+  if (cooldownMs > 0) {
+    return {
+      ok: false,
+      reason: "cooldown",
+      retryAfterSeconds: Math.max(1, Math.ceil(cooldownMs / 1000)),
+    };
+  }
 
   const code = generateOtpCode();
   const db = getDb();
-  await db.otpCode.create({
-    data: {
-      contact,
-      codeHash: hashSecret(code),
-      expiresAt: new Date(now.getTime() + OTP_TTL_MS),
-    },
+  await db.$transaction(async (tx) => {
+    await tx.otpCode.updateMany({
+      where: { contact, usedAt: null },
+      data: { usedAt: now },
+    });
+    await tx.otpCode.create({
+      data: {
+        contact,
+        codeHash: hashOtpCode(contact, code),
+        expiresAt: new Date(now.getTime() + OTP_TTL_MS),
+        createdAt: now,
+      },
+    });
   });
   return { ok: true, code };
+}
+
+async function recordFailedAttempt(
+  contact: string,
+  recordId: string,
+  now: Date
+): Promise<OtpVerifyResult> {
+  const db = getDb();
+  const windowStart = new Date(now.getTime() - LOCKOUT_MS);
+  const isNowLocked = await db.$transaction(async (tx) => {
+    await tx.otpCode.update({
+      where: { id: recordId },
+      data: { attempts: { increment: 1 } },
+    });
+    const total = await tx.otpCode.aggregate({
+      where: { contact, createdAt: { gte: windowStart } },
+      _sum: { attempts: true },
+    });
+    const failedCount = total._sum.attempts ?? 0;
+    if (failedCount < MAX_OTP_ATTEMPTS) return false;
+    await tx.otpCode.update({
+      where: { id: recordId },
+      data: { lockedUntil: new Date(now.getTime() + LOCKOUT_MS) },
+    });
+    return true;
+  });
+  return { ok: false, reason: isNowLocked ? "locked" : "invalid" };
 }
 
 export async function verifyOtpCode(
@@ -63,24 +136,16 @@ export async function verifyOtpCode(
   if (!record) return { ok: false, reason: "missing" };
   if (record.expiresAt <= now) return { ok: false, reason: "expired" };
 
-  if (record.codeHash !== hashSecret(code.trim())) {
-    const nextAttempts = record.attempts + 1;
-    const isNowLocked = nextAttempts >= MAX_OTP_ATTEMPTS;
-    await db.otpCode.update({
-      where: { id: record.id },
-      data: {
-        attempts: nextAttempts,
-        lockedUntil: isNowLocked ? new Date(now.getTime() + LOCKOUT_MS) : null,
-      },
-    });
-    return { ok: false, reason: isNowLocked ? "locked" : "invalid" };
+  const expectedHash = hashOtpCode(contact, code.trim());
+  if (!safeEqualHex(record.codeHash, expectedHash)) {
+    return recordFailedAttempt(contact, record.id, now);
   }
 
-  await db.otpCode.update({
-    where: { id: record.id },
+  const consumed = await db.otpCode.updateMany({
+    where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
     data: { usedAt: now },
   });
-  return { ok: true };
+  return consumed.count === 1 ? { ok: true } : { ok: false, reason: "missing" };
 }
 
 export async function createSession(

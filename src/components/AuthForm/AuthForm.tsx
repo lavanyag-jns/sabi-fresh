@@ -20,6 +20,7 @@ import {
   SubmitButton,
 } from "./AuthFields";
 import { ModeTabs, type AuthMode } from "./ModeTabs";
+import { useRetryCooldown } from "./useRetryCooldown";
 import styles from "./AuthForm.module.css";
 
 function AuthHeader() {
@@ -120,6 +121,22 @@ function submitAuthForm(form: typeof INITIAL_FORM, isSignup: boolean) {
   return { normalized, promise: postAuth(url, body) };
 }
 
+async function runSendCode(
+  contact: string,
+  mode: AuthMode,
+  cooldown: ReturnType<typeof useRetryCooldown>
+): Promise<{ sent: boolean; notice: string }> {
+  const res = await postSendCode(contact, mode);
+  if (!res.ok) {
+    return {
+      sent: false,
+      notice: cooldown.applyFailure("code", res.message, res.retryAfterSeconds),
+    };
+  }
+  cooldown.clear();
+  return { sent: true, notice: formatCodeNotice(res.message, res.devCode) };
+}
+
 function useAuthFormState(
   mode: AuthMode,
   onAuthenticated: (user: AuthUser) => void
@@ -127,6 +144,7 @@ function useAuthFormState(
   const [form, setForm] = useState(INITIAL_FORM);
   const [codeSent, setCodeSent] = useState(false);
   const [notice, setNotice] = useState("");
+  const cooldown = useRetryCooldown();
   const isSignup = mode === "signup";
   const update = (patch: Partial<typeof form>) =>
     setForm((prev) => ({ ...prev, ...patch }));
@@ -134,9 +152,9 @@ function useAuthFormState(
   const handleSendCode = async () => {
     const contact = normalizeField(form.contact);
     update({ contact });
-    const res = await postSendCode(contact, mode);
-    if (res.ok) setCodeSent(true);
-    setNotice(formatCodeNotice(res.message, res.devCode));
+    const out = await runSendCode(contact, mode, cooldown);
+    if (out.sent) setCodeSent(true);
+    setNotice(out.notice);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -144,18 +162,19 @@ function useAuthFormState(
     const { normalized, promise } = submitAuthForm(form, isSignup);
     update(normalized);
     const res = await promise;
-    if (res.ok && res.user) onAuthenticated(res.user);
-    else setNotice(res.error ?? authContent.serverError);
+    if (res.ok && res.user) return onAuthenticated(res.user);
+    const msg = res.error ?? authContent.serverError;
+    setNotice(cooldown.applyFailure("submit", msg, res.retryAfterSeconds));
   };
 
-  const canSubmit = canSubmitForm(form, isSignup);
   return {
     form,
     update,
     codeSent,
-    notice,
+    notice: cooldown.notice || notice,
     isSignup,
-    canSubmit,
+    canSubmit: canSubmitForm(form, isSignup) && !cooldown.isSubmitCooling,
+    isCodeCooling: cooldown.isCodeCooling,
     handleSendCode,
     handleSubmit,
   };
@@ -182,6 +201,7 @@ function AuthFormFields({ mode, onAuthenticated }: AuthFormFieldsProps) {
       <CodeField
         code={f.code}
         codeSent={s.codeSent}
+        sendCodeDisabled={s.isCodeCooling}
         onCodeChange={(code) => s.update({ code })}
         onSendCode={s.handleSendCode}
       />

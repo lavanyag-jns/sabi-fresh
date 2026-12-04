@@ -1,10 +1,15 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { authContent } from "@/content/auth";
 import {
   buildClearedSessionCookie,
   getSessionCookieName,
   revokeSession,
 } from "@/lib/auth";
+import {
+  buildRateLimitHeaders,
+  enforceAuthIpRateLimit,
+} from "@/lib/rate-limit";
 import {
   forbiddenOriginResponse,
   isSameOriginRequest,
@@ -13,6 +18,14 @@ import {
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return forbiddenOriginResponse();
+  const ipLimit = await enforceAuthIpRateLimit(request, "logout");
+  if (!ipLimit.ok) {
+    return NextResponse.json(
+      { error: authContent.rateLimitedError },
+      { status: 429, headers: buildRateLimitHeaders(ipLimit) }
+    );
+  }
+
   const cookieStore = await cookies();
   const token = cookieStore.get(getSessionCookieName())?.value;
   if (token) {

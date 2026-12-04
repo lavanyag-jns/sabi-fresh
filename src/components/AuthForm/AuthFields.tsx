@@ -39,17 +39,21 @@ export function ContactField({
   );
 }
 
+interface CodeFieldProps {
+  code: string;
+  codeSent: boolean;
+  sendCodeDisabled?: boolean;
+  onCodeChange: (val: string) => void;
+  onSendCode: () => void;
+}
+
 export function CodeField({
   code,
   codeSent,
+  sendCodeDisabled,
   onCodeChange,
   onSendCode,
-}: {
-  code: string;
-  codeSent: boolean;
-  onCodeChange: (val: string) => void;
-  onSendCode: () => void;
-}) {
+}: CodeFieldProps) {
   return (
     <div className={styles.field}>
       <label htmlFor="auth-code" className={styles.label}>
@@ -70,6 +74,7 @@ export function CodeField({
         <button
           type="button"
           className={styles.secondaryBtn}
+          disabled={sendCodeDisabled}
           onClick={onSendCode}
         >
           {codeSent ? authContent.resendCodeBtn : authContent.sendCodeBtn}

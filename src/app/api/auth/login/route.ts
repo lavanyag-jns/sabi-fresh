@@ -8,7 +8,12 @@ import {
 } from "@/lib/auth";
 import { loginSchema } from "@/lib/auth-schemas";
 import { getDb } from "@/lib/db";
-import { enforceAuthRateLimit } from "@/lib/rate-limit";
+import {
+  buildRateLimitHeaders,
+  enforceAuthContactRateLimit,
+  enforceAuthIpRateLimit,
+  type RateLimitResult,
+} from "@/lib/rate-limit";
 import {
   forbiddenOriginResponse,
   isSameOriginRequest,
@@ -21,7 +26,7 @@ function otpErrorResponse(
   if (reason === "locked") {
     return NextResponse.json(
       { error: authContent.lockedOutError },
-      { status: 429 }
+      { status: 429, headers: NO_STORE_HEADERS }
     );
   }
   const map = {
@@ -29,7 +34,17 @@ function otpErrorResponse(
     expired: authContent.expiredCodeError,
     invalid: authContent.invalidCodeError,
   };
-  return NextResponse.json({ error: map[reason] }, { status: 400 });
+  return NextResponse.json(
+    { error: map[reason] },
+    { status: 400, headers: NO_STORE_HEADERS }
+  );
+}
+
+function rateLimitResponse(result: RateLimitResult) {
+  return NextResponse.json(
+    { error: authContent.rateLimitedError },
+    { status: 429, headers: buildRateLimitHeaders(result) }
+  );
 }
 
 async function parseLoginBody(request: Request) {
@@ -41,7 +56,7 @@ async function parseLoginBody(request: Request) {
       ok: false as const,
       response: NextResponse.json(
         { error: authContent.invalidContactError },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       ),
     };
   }
@@ -51,7 +66,10 @@ async function parseLoginBody(request: Request) {
       parsed.error.issues[0]?.message ?? authContent.invalidContactError;
     return {
       ok: false as const,
-      response: NextResponse.json({ error: message }, { status: 400 }),
+      response: NextResponse.json(
+        { error: message },
+        { status: 400, headers: NO_STORE_HEADERS }
+      ),
     };
   }
   return { ok: true as const, data: parsed.data };
@@ -59,20 +77,15 @@ async function parseLoginBody(request: Request) {
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return forbiddenOriginResponse();
+  const ipLimit = await enforceAuthIpRateLimit(request, "login");
+  if (!ipLimit.ok) return rateLimitResponse(ipLimit);
+
   const input = await parseLoginBody(request);
   if (!input.ok) return input.response;
 
   const { contact } = input.data.contact;
-  const limit = enforceAuthRateLimit(request, "login", contact);
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: authContent.rateLimitedError },
-      {
-        status: 429,
-        headers: { "Retry-After": String(limit.retryAfterSeconds) },
-      }
-    );
-  }
+  const contactLimit = await enforceAuthContactRateLimit("login", contact);
+  if (contactLimit && !contactLimit.ok) return rateLimitResponse(contactLimit);
 
   const verified = await verifyOtpCode(contact, input.data.code, "login");
   if (!verified.ok) return otpErrorResponse(verified.reason);
@@ -85,7 +98,7 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json(
       { error: authContent.accountNotFoundError },
-      { status: 404 }
+      { status: 404, headers: NO_STORE_HEADERS }
     );
   }
 

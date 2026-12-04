@@ -121,4 +121,33 @@ test.describe("Single authentication page", () => {
     await page.locator("header a[href='/']").click();
     await expect(page).toHaveURL(/\/$/);
   });
+
+  test("shows countdown and disables button on HTTP 429 then re-enables automatically", async ({
+    page,
+  }) => {
+    await page.route("**/api/auth/send-code", async (route) => {
+      await route.fulfill({
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          "Retry-After": "2",
+        },
+        body: JSON.stringify({
+          error: "Too many requests. Please wait and try again.",
+        }),
+      });
+    });
+
+    await page.goto("/auth");
+    await page
+      .getByLabel("Phone number or email")
+      .fill("cooldown-e2e@example.invalid");
+    const sendBtn = page.getByRole("button", { name: "Send code" });
+    await sendBtn.click();
+
+    const statusRegion = page.getByRole("status");
+    await expect(statusRegion).toContainText("Try again in");
+    await expect(sendBtn).toBeDisabled();
+    await expect(sendBtn).toBeEnabled({ timeout: 5000 });
+  });
 });

@@ -4,7 +4,7 @@ import { POST as loginPost } from "@/app/api/auth/login/route";
 import { POST as sendCodePost } from "@/app/api/auth/send-code/route";
 import { POST as signupPost } from "@/app/api/auth/signup/route";
 import { getDb } from "@/lib/db";
-import { checkRateLimit, resetRateLimits } from "@/lib/rate-limit";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 if (fs.existsSync(".env.local")) {
   process.loadEnvFile(".env.local");
@@ -14,10 +14,20 @@ const EXISTING_EMAIL = "f01-s2-existing@example.invalid";
 const UNKNOWN_EMAIL = "f01-s2-unknown@example.invalid";
 const DELIVERY_EMAIL = "f01-s2-delivery@example.invalid";
 const DELIVERY_PHONE = "+2348099990001";
+const TEST_BUCKET = "f01-s2-bucket";
 
 describe("F-01 Stage 2: rate limiting, anti-enumeration, and delivery safety", () => {
-  beforeEach(() => {
-    resetRateLimits();
+  beforeEach(async () => {
+    const db = getDb();
+    await db.rateLimitEvent.deleteMany({
+      where: {
+        OR: [
+          { bucketKey: TEST_BUCKET },
+          { bucketKey: { contains: "anon:" } },
+          { bucketKey: { contains: "f01-s2-" } },
+        ],
+      },
+    });
   });
 
   afterAll(async () => {
@@ -30,16 +40,47 @@ describe("F-01 Stage 2: rate limiting, anti-enumeration, and delivery safety", (
     ];
     await db.user.deleteMany({ where: { contact: { in: contacts } } });
     await db.otpCode.deleteMany({ where: { contact: { in: contacts } } });
+    await db.rateLimitEvent.deleteMany({
+      where: {
+        OR: [
+          { bucketKey: TEST_BUCKET },
+          { bucketKey: { contains: "f01-s2-" } },
+        ],
+      },
+    });
   });
 
-  it("enforces sliding-window rate limits with Retry-After seconds", () => {
-    const t0 = 1_700_000_000_000;
-    expect(checkRateLimit("k1", 2, 60_000, t0)).toEqual({ ok: true });
-    expect(checkRateLimit("k1", 2, 60_000, t0 + 1000)).toEqual({ ok: true });
-    const blocked = checkRateLimit("k1", 2, 60_000, t0 + 2000);
+  it("enforces sliding-window rate limits with Retry-After seconds", async () => {
+    const t0 = new Date(1_700_000_000_000);
+    expect((await checkRateLimit(TEST_BUCKET, 2, 60_000, t0)).ok).toBe(true);
+    expect(
+      (
+        await checkRateLimit(
+          TEST_BUCKET,
+          2,
+          60_000,
+          new Date(t0.getTime() + 1000)
+        )
+      ).ok
+    ).toBe(true);
+    const blocked = await checkRateLimit(
+      TEST_BUCKET,
+      2,
+      60_000,
+      new Date(t0.getTime() + 2000)
+    );
     expect(blocked.ok).toBe(false);
-    if (!blocked.ok) expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
-    expect(checkRateLimit("k1", 2, 60_000, t0 + 61_000)).toEqual({ ok: true });
+    expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
+    expect(
+      (
+        await checkRateLimit(
+          TEST_BUCKET,
+          2,
+          60_000,
+          new Date(t0.getTime() + 61_000)
+        )
+      ).ok
+    ).toBe(true);
   });
 
   it("prevents unauthenticated account enumeration on login and signup", async () => {

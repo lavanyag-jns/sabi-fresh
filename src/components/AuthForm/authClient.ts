@@ -15,12 +15,21 @@ export interface SendCodeResult {
   ok: boolean;
   message: string;
   devCode?: string;
+  retryAfterSeconds?: number;
 }
 
 export interface AuthSubmitResult {
   ok: boolean;
   user?: AuthUser;
   error?: string;
+  retryAfterSeconds?: number;
+}
+
+function parseRetryAfter(res: Response): number | undefined {
+  if (res.status !== 429) return undefined;
+  const raw = res.headers.get("retry-after");
+  const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
 export async function fetchMe(): Promise<AuthUser | null> {
@@ -50,7 +59,11 @@ export async function postSendCode(
       error?: string;
     };
     if (!res.ok) {
-      return { ok: false, message: data.error ?? authContent.serverError };
+      return {
+        ok: false,
+        message: data.error ?? authContent.serverError,
+        retryAfterSeconds: parseRetryAfter(res),
+      };
     }
     return {
       ok: true,
@@ -74,7 +87,11 @@ export async function postAuth(
     });
     const data = (await res.json()) as { user?: AuthUser; error?: string };
     if (!res.ok) {
-      return { ok: false, error: data.error ?? authContent.serverError };
+      return {
+        ok: false,
+        error: data.error ?? authContent.serverError,
+        retryAfterSeconds: parseRetryAfter(res),
+      };
     }
     return { ok: true, user: data.user };
   } catch {

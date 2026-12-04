@@ -1,20 +1,29 @@
-export type RateLimitResult =
-  { ok: true } | { ok: false; retryAfterSeconds: number };
+import { getClientIpKey } from "./client-ip";
+import { getDb } from "./db";
 
-export type AuthRateScope = "send-code" | "login" | "signup";
+export type AuthRateScope = "send-code" | "login" | "signup" | "logout";
+
+export interface RateLimitResult {
+  ok: boolean;
+  limit: number;
+  remaining: number;
+  retryAfterSeconds: number;
+  resetEpochSeconds: number;
+}
 
 interface ScopeRule {
   ipLimit: number;
   ipWindowMs: number;
-  contactLimit: number;
-  contactWindowMs: number;
+  contactLimit?: number;
+  contactWindowMs?: number;
 }
 
-const FIFTEEN_MIN_MS = 15 * 60 * 1000;
-const ONE_HOUR_MS = 60 * 60 * 1000;
-const MAX_BUCKETS = 5000;
+export const FIFTEEN_MIN_MS = 15 * 60 * 1000;
+export const ONE_HOUR_MS = 60 * 60 * 1000;
+export const GLOBAL_AUTH_IP_LIMIT = 60;
+const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 
-const SCOPE_RULES: Record<AuthRateScope, ScopeRule> = {
+export const AUTH_RATE_RULES: Record<AuthRateScope, ScopeRule> = {
   "send-code": {
     ipLimit: 10,
     ipWindowMs: FIFTEEN_MIN_MS,
@@ -33,69 +42,140 @@ const SCOPE_RULES: Record<AuthRateScope, ScopeRule> = {
     contactLimit: 10,
     contactWindowMs: FIFTEEN_MIN_MS,
   },
+  logout: {
+    ipLimit: 30,
+    ipWindowMs: FIFTEEN_MIN_MS,
+  },
 };
 
-const buckets = new Map<string, number[]>();
+let lastCleanupAt = 0;
 
-function pruneBuckets(now: number): void {
-  if (buckets.size < MAX_BUCKETS) return;
-  for (const [key, stamps] of buckets) {
-    const fresh = stamps.filter((t) => now - t < ONE_HOUR_MS);
-    if (fresh.length === 0) buckets.delete(key);
-    else buckets.set(key, fresh);
-  }
+export async function cleanupExpiredRateLimits(
+  now = new Date()
+): Promise<number> {
+  const db = getDb();
+  const res = await db.rateLimitEvent.deleteMany({
+    where: { expiresAt: { lte: now } },
+  });
+  lastCleanupAt = now.getTime();
+  return res.count;
 }
 
-export function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  return realIp || "unknown";
+function triggerThrottledCleanup(now: Date): void {
+  if (now.getTime() - lastCleanupAt < CLEANUP_INTERVAL_MS) return;
+  lastCleanupAt = now.getTime();
+  void cleanupExpiredRateLimits(now).catch(() => undefined);
 }
 
-export function checkRateLimit(
-  key: string,
+function buildBlockedResult(
+  limit: number,
+  oldestCreatedAt: Date | undefined,
+  windowMs: number,
+  now: Date
+): RateLimitResult {
+  const resetMs = (oldestCreatedAt?.getTime() ?? now.getTime()) + windowMs;
+  const retryAfterSeconds = Math.max(
+    1,
+    Math.ceil((resetMs - now.getTime()) / 1000)
+  );
+  return {
+    ok: false,
+    limit,
+    remaining: 0,
+    retryAfterSeconds,
+    resetEpochSeconds: Math.ceil(resetMs / 1000),
+  };
+}
+
+type TxClient = Parameters<
+  Parameters<ReturnType<typeof getDb>["$transaction"]>[0]
+>[0];
+
+async function checkBucketInTx(
+  tx: TxClient,
+  bucketKey: string,
   limit: number,
   windowMs: number,
-  now = Date.now()
-): RateLimitResult {
-  pruneBuckets(now);
-  const cutoff = now - windowMs;
-  const recent = (buckets.get(key) ?? []).filter((t) => t > cutoff);
-  if (recent.length >= limit) {
-    const oldest = recent[0] ?? now;
-    const retryAfterSeconds = Math.max(
-      1,
-      Math.ceil((oldest + windowMs - now) / 1000)
-    );
-    buckets.set(key, recent);
-    return { ok: false, retryAfterSeconds };
+  now: Date
+): Promise<RateLimitResult> {
+  const cutoff = new Date(now.getTime() - windowMs);
+  const expiresAt = new Date(now.getTime() + windowMs);
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${bucketKey}))`;
+  const count = await tx.rateLimitEvent.count({
+    where: { bucketKey, createdAt: { gt: cutoff } },
+  });
+  if (count >= limit) {
+    const oldest = await tx.rateLimitEvent.findFirst({
+      where: { bucketKey, createdAt: { gt: cutoff } },
+      orderBy: { createdAt: "asc" },
+      select: { createdAt: true },
+    });
+    return buildBlockedResult(limit, oldest?.createdAt, windowMs, now);
   }
-  recent.push(now);
-  buckets.set(key, recent);
-  return { ok: true };
+  await tx.rateLimitEvent.create({
+    data: { bucketKey, createdAt: now, expiresAt },
+  });
+  return {
+    ok: true,
+    limit,
+    remaining: Math.max(0, limit - count - 1),
+    retryAfterSeconds: 0,
+    resetEpochSeconds: Math.ceil(expiresAt.getTime() / 1000),
+  };
 }
 
-export function enforceAuthRateLimit(
+export async function checkRateLimit(
+  bucketKey: string,
+  limit: number,
+  windowMs: number,
+  now = new Date()
+): Promise<RateLimitResult> {
+  triggerThrottledCleanup(now);
+  const db = getDb();
+  return db.$transaction(
+    (tx) => checkBucketInTx(tx, bucketKey, limit, windowMs, now),
+    { maxWait: 5000, timeout: 10000 }
+  );
+}
+
+export async function enforceAuthIpRateLimit(
   request: Request,
   scope: AuthRateScope,
-  contact?: string,
-  now = Date.now()
-): RateLimitResult {
-  const rule = SCOPE_RULES[scope];
-  const ip = getClientIp(request);
-  const ipRes = checkRateLimit(
-    `${scope}:ip:${ip}`,
-    rule.ipLimit,
-    rule.ipWindowMs,
-    now
+  now = new Date()
+): Promise<RateLimitResult> {
+  triggerThrottledCleanup(now);
+  const ipKey = getClientIpKey(request);
+  const rule = AUTH_RATE_RULES[scope];
+  const db = getDb();
+  return db.$transaction(
+    async (tx) => {
+      const globalRes = await checkBucketInTx(
+        tx,
+        `global:ip:${ipKey}`,
+        GLOBAL_AUTH_IP_LIMIT,
+        FIFTEEN_MIN_MS,
+        now
+      );
+      if (!globalRes.ok) return globalRes;
+      return checkBucketInTx(
+        tx,
+        `${scope}:ip:${ipKey}`,
+        rule.ipLimit,
+        rule.ipWindowMs,
+        now
+      );
+    },
+    { maxWait: 5000, timeout: 10000 }
   );
-  if (!ipRes.ok) return ipRes;
+}
 
-  if (!contact) return { ok: true };
+export async function enforceAuthContactRateLimit(
+  scope: AuthRateScope,
+  contact: string,
+  now = new Date()
+): Promise<RateLimitResult | null> {
+  const rule = AUTH_RATE_RULES[scope];
+  if (!rule.contactLimit || !rule.contactWindowMs) return null;
   return checkRateLimit(
     `${scope}:contact:${contact}`,
     rule.contactLimit,
@@ -104,6 +184,14 @@ export function enforceAuthRateLimit(
   );
 }
 
-export function resetRateLimits(): void {
-  buckets.clear();
+export function buildRateLimitHeaders(
+  result: RateLimitResult
+): Record<string, string> {
+  return {
+    "Retry-After": String(result.retryAfterSeconds),
+    "X-RateLimit-Limit": String(result.limit),
+    "X-RateLimit-Remaining": String(result.remaining),
+    "X-RateLimit-Reset": String(result.resetEpochSeconds),
+    "Cache-Control": "no-store",
+  };
 }

@@ -4,20 +4,22 @@ import { requestOtpCode, type OtpRequestResult } from "@/lib/auth";
 import { isDevOtpPreviewEnabled } from "@/lib/auth-crypto";
 import { sendCodeSchema } from "@/lib/auth-schemas";
 import { sendOtpEmail } from "@/lib/mailer";
-import { enforceAuthRateLimit } from "@/lib/rate-limit";
+import {
+  buildRateLimitHeaders,
+  enforceAuthContactRateLimit,
+  enforceAuthIpRateLimit,
+  type RateLimitResult,
+} from "@/lib/rate-limit";
 import {
   forbiddenOriginResponse,
   isSameOriginRequest,
   NO_STORE_HEADERS,
 } from "@/lib/request-security";
 
-function rateLimitResponse(error: string, retryAfterSeconds: number) {
+function rateLimitResponse(error: string, result: RateLimitResult) {
   return NextResponse.json(
     { error },
-    {
-      status: 429,
-      headers: { "Retry-After": String(retryAfterSeconds) },
-    }
+    { status: 429, headers: buildRateLimitHeaders(result) }
   );
 }
 
@@ -26,7 +28,16 @@ function otpLimitResponse(result: Extract<OtpRequestResult, { ok: false }>) {
     result.reason === "cooldown"
       ? authContent.resendCooldownError
       : authContent.lockedOutError;
-  return rateLimitResponse(error, result.retryAfterSeconds);
+  return NextResponse.json(
+    { error },
+    {
+      status: 429,
+      headers: {
+        ...NO_STORE_HEADERS,
+        "Retry-After": String(result.retryAfterSeconds),
+      },
+    }
+  );
 }
 
 async function deliverOtpCode(
@@ -57,28 +68,23 @@ async function parseSendCodeBody(request: Request) {
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return forbiddenOriginResponse();
+  const ipLimit = await enforceAuthIpRateLimit(request, "send-code");
+  if (!ipLimit.ok) {
+    return rateLimitResponse(authContent.rateLimitedError, ipLimit);
+  }
+
   const data = await parseSendCodeBody(request);
   if (!data) {
-    const ipLimit = enforceAuthRateLimit(request, "send-code");
-    if (!ipLimit.ok) {
-      return rateLimitResponse(
-        authContent.rateLimitedError,
-        ipLimit.retryAfterSeconds
-      );
-    }
     return NextResponse.json(
       { error: authContent.invalidContactError },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
   const { contact, contactType } = data.contact;
-  const limit = enforceAuthRateLimit(request, "send-code", contact);
-  if (!limit.ok) {
-    return rateLimitResponse(
-      authContent.rateLimitedError,
-      limit.retryAfterSeconds
-    );
+  const contactLimit = await enforceAuthContactRateLimit("send-code", contact);
+  if (contactLimit && !contactLimit.ok) {
+    return rateLimitResponse(authContent.rateLimitedError, contactLimit);
   }
 
   const result = await requestOtpCode(contact, data.purpose);
@@ -88,7 +94,7 @@ export async function POST(request: Request) {
   if (!delivered) {
     return NextResponse.json(
       { error: authContent.deliveryUnavailableError },
-      { status: 503 }
+      { status: 503, headers: NO_STORE_HEADERS }
     );
   }
 

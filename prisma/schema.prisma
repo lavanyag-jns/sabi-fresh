@@ -41,3 +41,13 @@ model Session {
 
   @@index([userId])
 }
+
+model RateLimitEvent {
+  id        String   @id @default(cuid())
+  bucketKey String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([bucketKey, createdAt])
+  @@index([expiresAt])
+}

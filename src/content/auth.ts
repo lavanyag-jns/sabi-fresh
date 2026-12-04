@@ -34,6 +34,9 @@ export const authContent = {
   lockedOutError: "Too many wrong codes. Wait 15 minutes and try again.",
   resendCooldownError: "Please wait a minute before asking for a new code.",
   rateLimitedError: "Too many requests. Please wait and try again.",
+  retryInPrefix: "Try again in",
+  secondUnit: "second.",
+  secondsUnit: "seconds.",
   deliveryUnavailableError:
     "We could not send your code right now. Try again later.",
   accountExistsError: "This account exists. Switch to Log in.",

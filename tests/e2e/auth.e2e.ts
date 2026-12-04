@@ -169,4 +169,31 @@ test.describe("Single authentication page", () => {
     await expect(sendBtn).toBeDisabled();
     await expect(sendBtn).toBeEnabled({ timeout: 5000 });
   });
+
+  test("redirects to /dashboard after successful login", async ({ page }) => {
+    await page.route("**/api/auth/login", async (route) => {
+      await route.fulfill({
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user: {
+            id: "u1",
+            contact: "student@example.invalid",
+            contactType: "email",
+          },
+        }),
+      });
+    });
+
+    await page.goto("/auth");
+    await page.getByRole("tab", { name: "Log in" }).click();
+    await page
+      .getByLabel("Phone number or email")
+      .fill("student@example.invalid");
+    await page.getByLabel("One-time code").fill("123456");
+    await page.getByRole("button", { name: "Log in" }).click();
+
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveTitle("Dashboard | Sabi");
+  });
 });

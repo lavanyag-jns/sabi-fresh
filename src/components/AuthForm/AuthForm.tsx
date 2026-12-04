@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { authContent } from "@/content/auth";
 import {
   fetchMe,
+  formatCodeNotice,
   isValidCode,
   isValidContact,
+  normalizeField,
   postAuth,
   postLogout,
   postSendCode,
@@ -99,16 +102,6 @@ function canSubmitForm(form: typeof INITIAL_FORM, isSignup: boolean): boolean {
   const validInputs = isValidContact(form.contact) && isValidCode(form.code);
   if (!isSignup) return validInputs;
   return validInputs && form.isAdult && form.acceptedTerms;
-}
-
-function formatCodeNotice(message: string, devCode?: string): string {
-  return devCode
-    ? `${message} ${authContent.devCodePrefix} ${devCode}`
-    : message;
-}
-
-function normalizeField(value: string): string {
-  return value.trim().toLowerCase();
 }
 
 function submitAuthForm(form: typeof INITIAL_FORM, isSignup: boolean) {
@@ -280,6 +273,7 @@ function AuthCard({
 }
 
 export function AuthForm() {
+  const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("signup");
   const [user, setUser] = useState<AuthUser | null>(null);
 
@@ -293,6 +287,11 @@ export function AuthForm() {
         ? authContent.signupPageTitle
         : authContent.loginPageTitle;
   }, [mode]);
+
+  const handleAuthenticated = (authenticatedUser: AuthUser) => {
+    setUser(authenticatedUser);
+    router.push("/dashboard");
+  };
 
   const handleLogout = async () => {
     await postLogout();
@@ -309,7 +308,7 @@ export function AuthForm() {
           <AuthCard
             mode={mode}
             onSelectMode={setMode}
-            onAuthenticated={setUser}
+            onAuthenticated={handleAuthenticated}
           />
         )}
       </main>

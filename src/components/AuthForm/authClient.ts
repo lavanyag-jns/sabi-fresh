@@ -105,3 +105,13 @@ export async function postAuth(
 export async function postLogout(): Promise<void> {
   await fetch("/api/auth/logout", { method: "POST" });
 }
+
+export function normalizeField(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+export function formatCodeNotice(message: string, devCode?: string): string {
+  return devCode
+    ? `${message} ${authContent.devCodePrefix} ${devCode}`
+    : message;
+}

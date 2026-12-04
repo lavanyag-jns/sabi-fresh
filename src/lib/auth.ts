@@ -8,7 +8,8 @@ import {
   safeEqualHex,
 } from "./auth-crypto";
 
-export const OTP_TTL_MS = 10 * 60 * 1000;
+export const OTP_TTL_MS = 2 * 60 * 1000;
+export const OTP_TTL_SECONDS = Math.floor(OTP_TTL_MS / 1000);
 export const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 export const LOCKOUT_MS = 15 * 60 * 1000;
 export const MAX_OTP_ATTEMPTS = 5;

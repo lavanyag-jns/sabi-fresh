@@ -43,6 +43,7 @@ interface CodeFieldProps {
   code: string;
   codeSent: boolean;
   sendCodeDisabled?: boolean;
+  expiryLabel?: string;
   onCodeChange: (val: string) => void;
   onSendCode: () => void;
 }
@@ -51,6 +52,7 @@ export function CodeField({
   code,
   codeSent,
   sendCodeDisabled,
+  expiryLabel,
   onCodeChange,
   onSendCode,
 }: CodeFieldProps) {
@@ -80,6 +82,7 @@ export function CodeField({
           {codeSent ? authContent.resendCodeBtn : authContent.sendCodeBtn}
         </button>
       </div>
+      {expiryLabel ? <p className={styles.notice}>{expiryLabel}</p> : null}
     </div>
   );
 }

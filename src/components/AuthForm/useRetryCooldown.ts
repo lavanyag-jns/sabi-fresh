@@ -68,3 +68,34 @@ export function useRetryCooldown() {
     clear,
   };
 }
+
+export function formatMinutesSeconds(totalSeconds: number): string {
+  const safe = Math.max(0, totalSeconds);
+  const mins = Math.floor(safe / 60);
+  const secs = String(safe % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
+export function useCodeExpiryTimer() {
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const isRunning = secondsLeft !== null && secondsLeft > 0;
+
+  useEffect(() => {
+    if (!isRunning) return;
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isRunning]);
+
+  const start = (seconds = 120) => setSecondsLeft(seconds);
+
+  const label =
+    secondsLeft === null
+      ? ""
+      : secondsLeft > 0
+        ? `${authContent.codeExpiresPrefix} ${formatMinutesSeconds(secondsLeft)}`
+        : authContent.codeExpiredNotice;
+
+  return { label, start };
+}

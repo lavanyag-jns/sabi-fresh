@@ -15,6 +15,7 @@ export interface SendCodeResult {
   ok: boolean;
   message: string;
   devCode?: string;
+  expiresInSeconds?: number;
   retryAfterSeconds?: number;
 }
 
@@ -56,6 +57,7 @@ export async function postSendCode(
     const data = (await res.json()) as {
       message?: string;
       devCode?: string;
+      expiresInSeconds?: number;
       error?: string;
     };
     if (!res.ok) {
@@ -69,6 +71,7 @@ export async function postSendCode(
       ok: true,
       message: data.message ?? authContent.codeSentNotice,
       devCode: data.devCode,
+      expiresInSeconds: data.expiresInSeconds,
     };
   } catch {
     return { ok: false, message: authContent.serverError };

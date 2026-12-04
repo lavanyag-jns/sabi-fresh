@@ -16,6 +16,8 @@ export const authContent = {
   sendCodeBtn: "Send code",
   resendCodeBtn: "Resend code",
   codeSentNotice: "Code sent.",
+  codeExpiresPrefix: "Code expires in",
+  codeExpiredNotice: "Code expired. Request a new code.",
   devCodePrefix: "Local dev code:",
   ageLabel: "I am 18 or older",
   termsLabel: "I accept the Terms and Privacy Notice",

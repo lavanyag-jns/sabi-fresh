@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { authContent } from "@/content/auth";
-import { requestOtpCode, type OtpRequestResult } from "@/lib/auth";
+import {
+  OTP_TTL_SECONDS,
+  requestOtpCode,
+  type OtpRequestResult,
+} from "@/lib/auth";
 import { isDevOtpPreviewEnabled } from "@/lib/auth-crypto";
 import { sendCodeSchema } from "@/lib/auth-schemas";
 import { sendOtpEmail } from "@/lib/mailer";
@@ -98,9 +102,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const payload: { ok: true; message: string; devCode?: string } = {
+  const payload: {
+    ok: true;
+    message: string;
+    expiresInSeconds: number;
+    devCode?: string;
+  } = {
     ok: true,
     message: authContent.codeSentNotice,
+    expiresInSeconds: OTP_TTL_SECONDS,
   };
   if (isDevOtpPreviewEnabled()) payload.devCode = result.code;
   return NextResponse.json(payload, { headers: NO_STORE_HEADERS });

@@ -92,6 +92,7 @@ test.describe("Single authentication page", () => {
     await expect(loginContact).toHaveValue(uniqueRawEmail.toLowerCase());
     await expect(statusRegion).toContainText("Code sent.", { timeout: 15000 });
     await expect(statusRegion).not.toContainText("Local dev code:");
+    await expect(page.getByText(/Code expires in (2:00|1:5\d)/)).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Resend code" })
     ).toBeVisible();

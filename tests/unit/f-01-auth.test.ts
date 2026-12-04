@@ -55,7 +55,7 @@ describe("F-01 auth crypto and database flow", () => {
     const msg = buildOtpEmail("482910");
     expect(msg.subject).toBe("Your Sabi sign-in code");
     expect(msg.text).toContain("482910");
-    expect(msg.text).toContain("10 minutes");
+    expect(msg.text).toContain("2 minutes");
     expect(msg.html).toContain("Sabi");
     expect(msg.html).toContain("482910");
     expect(msg.html).toContain("#000000");
@@ -127,15 +127,21 @@ describe("F-01 auth crypto and database flow", () => {
     expect(resendWhileLocked.ok).toBe(false);
   });
 
-  it("rejects expired OTP codes", async () => {
+  it("rejects OTP codes after 2 minutes", async () => {
     const db = getDb();
     await db.otpCode.deleteMany({ where: { contact: EXPIRE_EMAIL } });
-    const issued = await requestOtpCode(EXPIRE_EMAIL);
+    const issuedAt = new Date();
+    const issued = await requestOtpCode(EXPIRE_EMAIL, "login", issuedAt);
     expect(issued.ok).toBe(true);
     if (!issued.ok) return;
 
-    const future = new Date(Date.now() + 11 * 60 * 1000);
-    const res = await verifyOtpCode(EXPIRE_EMAIL, issued.code, "login", future);
+    const afterTwoMin = new Date(issuedAt.getTime() + 2 * 60 * 1000 + 1000);
+    const res = await verifyOtpCode(
+      EXPIRE_EMAIL,
+      issued.code,
+      "login",
+      afterTwoMin
+    );
     expect(res).toEqual({ ok: false, reason: "expired" });
   });
 

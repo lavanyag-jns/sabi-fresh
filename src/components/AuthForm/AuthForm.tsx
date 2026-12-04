@@ -20,7 +20,7 @@ import {
   SubmitButton,
 } from "./AuthFields";
 import { ModeTabs, type AuthMode } from "./ModeTabs";
-import { useRetryCooldown } from "./useRetryCooldown";
+import { useCodeExpiryTimer, useRetryCooldown } from "./useRetryCooldown";
 import styles from "./AuthForm.module.css";
 
 function AuthHeader() {
@@ -124,7 +124,8 @@ function submitAuthForm(form: typeof INITIAL_FORM, isSignup: boolean) {
 async function runSendCode(
   contact: string,
   mode: AuthMode,
-  cooldown: ReturnType<typeof useRetryCooldown>
+  cooldown: ReturnType<typeof useRetryCooldown>,
+  expiry: ReturnType<typeof useCodeExpiryTimer>
 ): Promise<{ sent: boolean; notice: string }> {
   const res = await postSendCode(contact, mode);
   if (!res.ok) {
@@ -134,7 +135,27 @@ async function runSendCode(
     };
   }
   cooldown.clear();
+  expiry.start(res.expiresInSeconds);
   return { sent: true, notice: formatCodeNotice(res.message, res.devCode) };
+}
+
+async function runAuthSubmit(
+  form: typeof INITIAL_FORM,
+  isSignup: boolean,
+  cooldown: ReturnType<typeof useRetryCooldown>,
+  onAuthenticated: (user: AuthUser) => void
+): Promise<{ normalized: { contact: string; code: string }; notice?: string }> {
+  const { normalized, promise } = submitAuthForm(form, isSignup);
+  const res = await promise;
+  if (res.ok && res.user) {
+    onAuthenticated(res.user);
+    return { normalized };
+  }
+  const err = res.error ?? authContent.serverError;
+  return {
+    normalized,
+    notice: cooldown.applyFailure("submit", err, res.retryAfterSeconds),
+  };
 }
 
 function useAuthFormState(
@@ -145,6 +166,7 @@ function useAuthFormState(
   const [codeSent, setCodeSent] = useState(false);
   const [notice, setNotice] = useState("");
   const cooldown = useRetryCooldown();
+  const expiry = useCodeExpiryTimer();
   const isSignup = mode === "signup";
   const update = (patch: Partial<typeof form>) =>
     setForm((prev) => ({ ...prev, ...patch }));
@@ -152,28 +174,26 @@ function useAuthFormState(
   const handleSendCode = async () => {
     const contact = normalizeField(form.contact);
     update({ contact });
-    const out = await runSendCode(contact, mode, cooldown);
+    const out = await runSendCode(contact, mode, cooldown, expiry);
     if (out.sent) setCodeSent(true);
     setNotice(out.notice);
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const { normalized, promise } = submitAuthForm(form, isSignup);
-    update(normalized);
-    const res = await promise;
-    if (res.ok && res.user) return onAuthenticated(res.user);
-    const msg = res.error ?? authContent.serverError;
-    setNotice(cooldown.applyFailure("submit", msg, res.retryAfterSeconds));
+    const out = await runAuthSubmit(form, isSignup, cooldown, onAuthenticated);
+    update(out.normalized);
+    if (out.notice !== undefined) setNotice(out.notice);
   };
 
   return {
     form,
     update,
     codeSent,
-    notice: cooldown.notice || notice,
     isSignup,
     canSubmit: canSubmitForm(form, isSignup) && !cooldown.isSubmitCooling,
+    notice: cooldown.notice || notice,
+    expiryLabel: expiry.label,
     isCodeCooling: cooldown.isCodeCooling,
     handleSendCode,
     handleSubmit,
@@ -202,6 +222,7 @@ function AuthFormFields({ mode, onAuthenticated }: AuthFormFieldsProps) {
         code={f.code}
         codeSent={s.codeSent}
         sendCodeDisabled={s.isCodeCooling}
+        expiryLabel={s.expiryLabel}
         onCodeChange={(code) => s.update({ code })}
         onSendCode={s.handleSendCode}
       />

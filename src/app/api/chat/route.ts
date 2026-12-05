@@ -2,9 +2,11 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { dashboardContent } from "@/content/dashboard";
-import { composeChatAnswer } from "@/lib/ai/composing";
+import { sanitizeChatText } from "@/lib/ai/format";
+import { getGeminiConfig, streamChatReply } from "@/lib/ai/gemini";
 import { getSessionCookieName, getSessionUser } from "@/lib/auth";
-import { chatRequestSchema } from "@/lib/chat-schemas";
+import { chatRequestSchema, type ChatRequestBody } from "@/lib/chat-schemas";
+import { buildChatSystemPrompt } from "@/lib/prompts/chat-base";
 import {
   buildRateLimitHeaders,
   checkRateLimit,
@@ -40,6 +42,39 @@ function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE_HEADERS });
 }
 
+async function buildChatStreamResponse(data: ChatRequestBody) {
+  const gen = streamChatReply({
+    systemInstruction: buildChatSystemPrompt(),
+    messages: data.messages,
+  });
+  const first = await gen.next();
+  if (first.done) return jsonError(dashboardContent.providerError, 503);
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        controller.enqueue(encoder.encode(sanitizeChatText(first.value)));
+        for await (const chunk of gen) {
+          controller.enqueue(encoder.encode(sanitizeChatText(chunk)));
+        }
+        controller.close();
+      } catch {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      ...NO_STORE_HEADERS,
+      "Content-Type": "text/plain; charset=utf-8",
+      "X-Sabi-Source-Checked": "false",
+    },
+  });
+}
+
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return forbiddenOriginResponse();
 
@@ -60,16 +95,11 @@ export async function POST(request: Request) {
 
   const data = await parseChatBody(request);
   if (!data) return jsonError(dashboardContent.invalidMessageError, 400);
+  if (!getGeminiConfig()) return jsonError(dashboardContent.providerError, 503);
 
-  const result = await composeChatAnswer(data.messages);
-  if (!result.ok) return jsonError(dashboardContent.providerError, 503);
-
-  return NextResponse.json(
-    {
-      reply: result.text,
-      model: result.model,
-      sourceChecked: result.sourceChecked,
-    },
-    { headers: NO_STORE_HEADERS }
-  );
+  try {
+    return await buildChatStreamResponse(data);
+  } catch {
+    return jsonError(dashboardContent.providerError, 503);
+  }
 }

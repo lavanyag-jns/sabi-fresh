@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { dashboardContent } from "@/content/dashboard";
+import { formatPlainCopy } from "@/lib/ai/format";
+import { FormattedMessage } from "./FormattedMessage";
 import styles from "./DashboardShell.module.css";
 
 interface Message {
@@ -18,7 +20,10 @@ const EXAMPLE_QUESTIONS = [
   dashboardContent.exampleThree,
 ];
 
-async function postChatMessages(messages: Message[]) {
+async function readStreamedChat(
+  messages: Message[],
+  onChunk: (accumulated: string) => void
+): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
   const res = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -26,22 +31,27 @@ async function postChatMessages(messages: Message[]) {
       messages: messages.map(({ role, text }) => ({ role, text })),
     }),
   });
-  const data = (await res.json()) as {
-    reply?: string;
-    sourceChecked?: boolean;
-    error?: string;
-  };
-  if (!res.ok || !data.reply) {
-    return {
-      ok: false as const,
-      error: data.error ?? dashboardContent.providerError,
-    };
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    return { ok: false, error: data.error ?? dashboardContent.providerError };
   }
-  return {
-    ok: true as const,
-    reply: data.reply,
-    sourceChecked: data.sourceChecked ?? false,
-  };
+  if (!res.body) {
+    const text = await res.text();
+    onChunk(text);
+    return { ok: true, text };
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let accumulated = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    accumulated += decoder.decode(value, { stream: true });
+    onChunk(accumulated);
+  }
+  accumulated += decoder.decode();
+  onChunk(accumulated);
+  return { ok: true, text: accumulated };
 }
 
 function EmptyState({ onPickExample }: { onPickExample: (q: string) => void }) {
@@ -72,7 +82,8 @@ function EmptyState({ onPickExample }: { onPickExample: (q: string) => void }) {
 function MessageCard({ msg }: { msg: Message }) {
   const [copied, setCopied] = useState(false);
   const handleCopy = async () => {
-    await navigator.clipboard?.writeText(msg.text).catch(() => undefined);
+    const plain = formatPlainCopy(msg.text);
+    await navigator.clipboard?.writeText(plain).catch(() => undefined);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   };
@@ -83,7 +94,11 @@ function MessageCard({ msg }: { msg: Message }) {
           ? dashboardContent.userRoleLabel
           : dashboardContent.assistantRoleLabel}
       </p>
-      <p className={styles.messageText}>{msg.text}</p>
+      {msg.role === "model" ? (
+        <FormattedMessage text={msg.text} />
+      ) : (
+        <p className={styles.messageText}>{msg.text}</p>
+      )}
       {msg.role === "model" ? (
         <div className={styles.messageMeta}>
           <span className={styles.badge}>
@@ -159,27 +174,25 @@ function useDashboardChat() {
   const sendText = async (raw: string) => {
     const text = raw.trim();
     if (!text || sending) return;
-    const next: Message[] = [
-      ...messages,
-      { id: `u-${Date.now()}`, role: "user", text },
-    ];
+    const userMsg: Message = { id: `u-${Date.now()}`, role: "user", text };
+    const replyId = `m-${Date.now() + 1}`;
+    const next = [...messages, userMsg];
     setMessages(next);
     setInput("");
     setError("");
     setSending(true);
-    const res = await postChatMessages(next).catch(() => ({
+    const updateReply = (accumulated: string) => {
+      setMessages([
+        ...next,
+        { id: replyId, role: "model", text: accumulated, sourceChecked: false },
+      ]);
+    };
+    const res = await readStreamedChat(next, updateReply).catch(() => ({
       ok: false as const,
       error: dashboardContent.providerError,
     }));
     setSending(false);
-    if (!res.ok) return setError(res.error);
-    const reply: Message = {
-      id: `m-${Date.now()}`,
-      role: "model",
-      text: res.reply,
-      sourceChecked: res.sourceChecked,
-    };
-    setMessages([...next, reply]);
+    if (!res.ok) setError(res.error);
   };
 
   return { messages, input, setInput, sending, error, sendText };

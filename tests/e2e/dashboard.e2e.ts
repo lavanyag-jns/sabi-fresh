@@ -35,12 +35,22 @@ test.describe("Dashboard shell and shared stub", () => {
     await page.route("**/api/chat", async (route) => {
       await route.fulfill({
         status: 200,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          reply: "Mitosis splits one cell into two identical cells.",
-          model: "gemini-2.5-flash",
-          sourceChecked: false,
-        }),
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "X-Sabi-Source-Checked": "false",
+        },
+        body: [
+          "# Mitosis Overview",
+          "",
+          "## Key Concept",
+          "Mitosis produces __two identical cells__ from one parent cell.",
+          "",
+          "1. Prophase condenses chromosomes.",
+          "2. Metaphase aligns them at the center.",
+          "",
+          "- Supports tissue growth",
+          "- Repairs damaged cells",
+        ].join("\n"),
       });
     });
 
@@ -49,8 +59,19 @@ test.describe("Dashboard shell and shared stub", () => {
     await sendBtn.click();
 
     await expect(
-      page.getByText("Mitosis splits one cell into two identical cells.")
+      page.getByRole("heading", { level: 2, name: "Mitosis Overview" })
     ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 3, name: "Key Concept" })
+    ).toBeVisible();
+    await expect(page.locator("article strong")).toHaveText(
+      "two identical cells"
+    );
+    await expect(page.locator("article ol li")).toHaveCount(2);
+    await expect(page.locator("article ul li")).toHaveCount(2);
+    const articleText = await page.locator("article").last().innerText();
+    expect(articleText).not.toContain("*");
+    expect(articleText).not.toContain("\u2014");
     await expect(
       page.getByText("Not source-checked", { exact: true })
     ).toBeVisible();

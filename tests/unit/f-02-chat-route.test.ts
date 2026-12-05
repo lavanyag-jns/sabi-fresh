@@ -4,12 +4,14 @@ const {
   cookiesGetMock,
   getSessionUserMock,
   checkRateLimitMock,
-  composeChatAnswerMock,
+  getGeminiConfigMock,
+  streamChatReplyMock,
 } = vi.hoisted(() => ({
   cookiesGetMock: vi.fn(),
   getSessionUserMock: vi.fn(),
   checkRateLimitMock: vi.fn(),
-  composeChatAnswerMock: vi.fn(),
+  getGeminiConfigMock: vi.fn(),
+  streamChatReplyMock: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({
@@ -30,8 +32,9 @@ vi.mock("@/lib/rate-limit", () => ({
   }),
 }));
 
-vi.mock("@/lib/ai/composing", () => ({
-  composeChatAnswer: composeChatAnswerMock,
+vi.mock("@/lib/ai/gemini", () => ({
+  getGeminiConfig: getGeminiConfigMock,
+  streamChatReply: streamChatReplyMock,
 }));
 
 import { POST as chatPost } from "@/app/api/chat/route";
@@ -48,7 +51,7 @@ function makeChatReq(body: unknown, origin = "https://sabi.app") {
   });
 }
 
-describe("F-02 POST /api/chat route", () => {
+describe("F-02 POST /api/chat streamed route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     cookiesGetMock.mockReturnValue({ value: "valid-token" });
@@ -63,6 +66,10 @@ describe("F-02 POST /api/chat route", () => {
       remaining: 19,
       retryAfterSeconds: 0,
       resetEpochSeconds: 9999999999,
+    });
+    getGeminiConfigMock.mockReturnValue({
+      apiKey: "fake-key",
+      model: "gemini-2.5-flash",
     });
   });
 
@@ -82,7 +89,7 @@ describe("F-02 POST /api/chat route", () => {
     expect(unauthRes.status).toBe(401);
   });
 
-  it("validates payload and enforces rate limit before calling Gemini", async () => {
+  it("validates payload and enforces rate limit before streaming Gemini", async () => {
     checkRateLimitMock.mockResolvedValueOnce({
       ok: false,
       limit: 20,
@@ -94,36 +101,35 @@ describe("F-02 POST /api/chat route", () => {
       makeChatReq({ messages: [{ role: "user", text: "Hi" }] })
     );
     expect(limited.status).toBe(429);
-    expect(composeChatAnswerMock).not.toHaveBeenCalled();
+    expect(streamChatReplyMock).not.toHaveBeenCalled();
 
     const invalid = await chatPost(makeChatReq({ messages: [] }));
     expect(invalid.status).toBe(400);
-    expect(composeChatAnswerMock).not.toHaveBeenCalled();
+    expect(streamChatReplyMock).not.toHaveBeenCalled();
   });
 
-  it("returns Gemini reply with sourceChecked=false and handles 503 provider failure", async () => {
-    composeChatAnswerMock.mockResolvedValueOnce({
-      ok: true,
-      text: "Mitosis produces two identical cells.",
-      model: "gemini-2.5-flash",
-      sourceChecked: false,
-    });
+  it("streams sanitized text with no asterisks or em dashes and returns 503 when unconfigured", async () => {
+    async function* fakeStream() {
+      yield "# Mitosis\n\nMitosis — **cell division** — makes two cells.\n";
+      yield "* Prophase\n1. First stage";
+    }
+    streamChatReplyMock.mockReturnValueOnce(fakeStream());
 
     const okRes = await chatPost(
       makeChatReq({ messages: [{ role: "user", text: "What is mitosis?" }] })
     );
     expect(okRes.status).toBe(200);
     expect(okRes.headers.get("cache-control")).toBe("no-store");
-    expect(await okRes.json()).toEqual({
-      reply: "Mitosis produces two identical cells.",
-      model: "gemini-2.5-flash",
-      sourceChecked: false,
-    });
+    expect(okRes.headers.get("x-sabi-source-checked")).toBe("false");
 
-    composeChatAnswerMock.mockResolvedValueOnce({
-      ok: false,
-      reason: "provider_error",
-    });
+    const text = await okRes.text();
+    expect(text).not.toContain("*");
+    expect(text).not.toContain("\u2014");
+    expect(text).toContain("__cell division__");
+    expect(text).toContain("- Prophase");
+    expect(text).toContain("1. First stage");
+
+    getGeminiConfigMock.mockReturnValueOnce(null);
     const errRes = await chatPost(
       makeChatReq({ messages: [{ role: "user", text: "What is mitosis?" }] })
     );

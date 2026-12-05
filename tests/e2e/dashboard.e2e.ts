@@ -28,8 +28,36 @@ test.describe("Dashboard shell and shared stub", () => {
     await expect(examples).toHaveCount(3);
 
     const promptInput = page.getByLabel("Ask a question");
-    await expect(promptInput).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+    await expect(promptInput).toBeEnabled();
+    const sendBtn = page.getByRole("button", { name: "Send" });
+    await expect(sendBtn).toBeDisabled();
+
+    await page.route("**/api/chat", async (route) => {
+      await route.fulfill({
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reply: "Mitosis splits one cell into two identical cells.",
+          model: "gemini-2.5-flash",
+          sourceChecked: false,
+        }),
+      });
+    });
+
+    await promptInput.fill("What is mitosis?");
+    await expect(sendBtn).toBeEnabled();
+    await sendBtn.click();
+
+    await expect(
+      page.getByText("Mitosis splits one cell into two identical cells.")
+    ).toBeVisible();
+    await expect(
+      page.getByText("Not source-checked", { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Check with sources" })
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
 
     const dashboardAxe = await new AxeBuilder({ page }).analyze();
     expect(dashboardAxe.violations).toEqual([]);

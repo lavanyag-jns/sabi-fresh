@@ -159,10 +159,95 @@
   gap: var(--space-3);
 }
 
-.exampleItem {
+.exampleBtn {
+  width: 100%;
+  min-height: var(--size-min-target);
   padding: var(--space-3) var(--space-4);
   border: var(--size-border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
   font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.exampleBtn:hover {
+  background-color: var(--color-action-bg);
+  color: var(--color-action-text);
+}
+
+.thread {
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.threadHeading {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-heading);
+  letter-spacing: var(--letter-spacing-heading);
+  margin: 0;
+}
+
+.messageCard {
+  padding: var(--space-4);
+  border: var(--size-border-width) solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.messageRole {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.messageText {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.messageMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--size-border-width) solid var(--color-border);
+}
+
+.badge {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.metaAction {
+  min-height: var(--size-min-target);
+  padding: var(--space-1) var(--space-3);
+  border: var(--size-border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  text-decoration: none;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.metaAction:hover {
+  background-color: var(--color-action-bg);
+  color: var(--color-action-text);
 }
 
 .composer {
@@ -175,6 +260,12 @@
 }
 
 .composerLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.composerError {
+  margin: 0;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
 }
@@ -198,11 +289,26 @@
 .sendBtn {
   min-height: var(--size-min-target);
   padding: var(--space-2) var(--space-5);
-  border: var(--size-border-width) dashed var(--color-border);
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  border: var(--size-border-width) solid var(--color-border);
+  background-color: var(--color-action-bg);
+  color: var(--color-action-text);
   font: inherit;
   font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.sendBtn:hover:not(:disabled) {
+  background-color: var(--color-action-hover-bg);
+  color: var(--color-action-hover-text);
+}
+
+.sendBtn:disabled {
+  border-style: dashed;
+  background-color: var(--color-bg);
+  color: var(--color-text);
   cursor: not-allowed;
 }
 

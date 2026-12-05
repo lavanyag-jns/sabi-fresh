@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { logoutAction } from "@/app/dashboard/actions";
 import { dashboardContent } from "@/content/dashboard";
+import { DashboardChat } from "./DashboardChat";
 import styles from "./DashboardShell.module.css";
 
 const NAV_ITEMS = [
@@ -19,12 +20,6 @@ const NAV_ITEMS = [
     label: dashboardContent.navSettings,
     active: false,
   },
-];
-
-const EXAMPLE_QUESTIONS = [
-  dashboardContent.exampleOne,
-  dashboardContent.exampleTwo,
-  dashboardContent.exampleThree,
 ];
 
 function Sidebar({ isOpen }: { isOpen: boolean }) {
@@ -68,51 +63,6 @@ function Sidebar({ isOpen }: { isOpen: boolean }) {
   );
 }
 
-function EmptyChatState() {
-  return (
-    <section className={styles.emptyState}>
-      <h1 className={styles.heading}>{dashboardContent.emptyHeading}</h1>
-      <p className={styles.subtitle}>{dashboardContent.emptySubtitle}</p>
-      <h2 className={styles.examplesTitle}>
-        {dashboardContent.examplesHeading}
-      </h2>
-      <ul className={styles.exampleList}>
-        {EXAMPLE_QUESTIONS.map((question) => (
-          <li key={question} className={styles.exampleItem}>
-            {question}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function ChatComposerShell() {
-  return (
-    <form
-      className={styles.composer}
-      aria-label={dashboardContent.composerFormAria}
-      onSubmit={(e) => e.preventDefault()}
-    >
-      <label htmlFor="dashboard-prompt" className={styles.composerLabel}>
-        {dashboardContent.composerLabel}
-      </label>
-      <div className={styles.composerRow}>
-        <input
-          id="dashboard-prompt"
-          type="text"
-          className={styles.composerInput}
-          disabled
-        />
-        <button type="submit" className={styles.sendBtn} disabled>
-          {dashboardContent.sendButton}
-        </button>
-      </div>
-      <p className={styles.composerNote}>{dashboardContent.composerNote}</p>
-    </form>
-  );
-}
-
 export function DashboardShell() {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -140,8 +90,7 @@ export function DashboardShell() {
       </header>
       <Sidebar isOpen={menuOpen} />
       <main className={styles.main}>
-        <EmptyChatState />
-        <ChatComposerShell />
+        <DashboardChat />
       </main>
     </div>
   );

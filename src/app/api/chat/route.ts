@@ -42,6 +42,38 @@ function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE_HEADERS });
 }
 
+function createSanitizedStream(
+  firstValue: string,
+  gen: AsyncGenerator<string>
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let buffer = firstValue;
+      const flushLines = () => {
+        const idx = buffer.lastIndexOf("\n");
+        if (idx === -1) return;
+        const ready = buffer.slice(0, idx + 1);
+        buffer = buffer.slice(idx + 1);
+        controller.enqueue(encoder.encode(sanitizeChatText(ready)));
+      };
+      try {
+        flushLines();
+        for await (const chunk of gen) {
+          buffer += chunk;
+          flushLines();
+        }
+        if (buffer) {
+          controller.enqueue(encoder.encode(sanitizeChatText(buffer)));
+        }
+        controller.close();
+      } catch {
+        controller.close();
+      }
+    },
+  });
+}
+
 async function buildChatStreamResponse(data: ChatRequestBody) {
   const gen = streamChatReply({
     systemInstruction: buildChatSystemPrompt(),
@@ -50,22 +82,7 @@ async function buildChatStreamResponse(data: ChatRequestBody) {
   const first = await gen.next();
   if (first.done) return jsonError(dashboardContent.providerError, 503);
 
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      try {
-        controller.enqueue(encoder.encode(sanitizeChatText(first.value)));
-        for await (const chunk of gen) {
-          controller.enqueue(encoder.encode(sanitizeChatText(chunk)));
-        }
-        controller.close();
-      } catch {
-        controller.close();
-      }
-    },
-  });
-
-  return new Response(stream, {
+  return new Response(createSanitizedStream(first.value, gen), {
     status: 200,
     headers: {
       ...NO_STORE_HEADERS,

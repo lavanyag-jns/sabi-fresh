@@ -22,6 +22,25 @@ describe("F-02 chat output sanitizer and plain-copy formatter", () => {
     expect(cleaned).toContain("1. First step");
   });
 
+  it("strips leading fluff, double hyphens, unicode bullets, and deep headings", () => {
+    const dirty = [
+      "Sure! Here is a summary: # Inflation",
+      "#### Key Drivers",
+      "Inflation -- rising prices -- reduces **purchasing power**.",
+      "\u2022 Higher fuel costs",
+      "1) Monetary expansion",
+    ].join("\n");
+
+    const cleaned = sanitizeChatText(dirty);
+    expect(cleaned).not.toMatch(/^Sure/i);
+    expect(cleaned).not.toContain("--");
+    expect(cleaned).not.toContain("*");
+    expect(cleaned).toContain("### Key Drivers");
+    expect(cleaned).toContain("__purchasing power__");
+    expect(cleaned).toContain("- Higher fuel costs");
+    expect(cleaned).toContain("1. Monetary expansion");
+  });
+
   it("produces clean plain text without markup for Copy button", () => {
     const raw =
       "# Mitosis\n\nMitosis creates __two identical cells__.\n\n- Step A";

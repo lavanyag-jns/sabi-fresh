@@ -61,7 +61,7 @@ function renderInlineEmphasis(text: string) {
     if (part.startsWith("__") && part.endsWith("__") && part.length > 4) {
       return <strong key={i}>{part.slice(2, -2)}</strong>;
     }
-    return <Fragment key={i}>{part}</Fragment>;
+    return <Fragment key={i}>{part.replace(/__/g, "")}</Fragment>;
   });
 }
 

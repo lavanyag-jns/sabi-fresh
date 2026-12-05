@@ -110,8 +110,8 @@ describe("F-02 POST /api/chat streamed route", () => {
 
   it("streams sanitized text with no asterisks or em dashes and returns 503 when unconfigured", async () => {
     async function* fakeStream() {
-      yield "# Mitosis\n\nMitosis — **cell division** — makes two cells.\n";
-      yield "* Prophase\n1. First stage";
+      yield "# Mitosis\n\nMitosis — **cell ";
+      yield "division** — makes two cells.\n* Prophase\n1. First stage";
     }
     streamChatReplyMock.mockReturnValueOnce(fakeStream());
 

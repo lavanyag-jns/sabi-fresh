@@ -135,5 +135,19 @@ describe("F-02 Gemini SDK prep and base chat prompt", () => {
       expect(headerLine).toContain(ruleId);
       expect(prd).toContain(`| ${ruleId} |`);
     }
+
+    const base = buildChatSystemPrompt();
+    expect(base).toContain("friendly Nigerian university professor");
+    expect(base).toContain("10-year-old");
+    expect(base).toContain("100L through 600L");
+
+    const withProfile = buildChatSystemPrompt({
+      university: "UNILAG",
+      level: "200L",
+      course: "Biochemistry",
+    });
+    expect(withProfile).toContain("University: UNILAG");
+    expect(withProfile).toContain("Year level: 200L");
+    expect(withProfile).toContain("Course: Biochemistry");
   });
 });

@@ -52,7 +52,7 @@ describe("F-02 Gemini SDK prep and base chat prompt", () => {
     env.GEMINI_MODEL = savedModel;
   });
 
-  it("reads GEMINI_API_KEY and defaults GEMINI_MODEL to gemini-2.5-flash", () => {
+  it("reads GEMINI_API_KEY and defaults GEMINI_MODEL to gemini-3.5-flash-lite", () => {
     delete env.GEMINI_API_KEY;
     delete env.GEMINI_MODEL;
     expect(getGeminiConfig()).toBeNull();
@@ -77,7 +77,7 @@ describe("F-02 Gemini SDK prep and base chat prompt", () => {
     expect(generateContentMock).not.toHaveBeenCalled();
 
     env.GEMINI_API_KEY = "fake-test-key";
-    env.GEMINI_MODEL = "gemini-2.5-flash";
+    env.GEMINI_MODEL = "gemini-3.5-flash-lite";
     generateContentMock.mockResolvedValueOnce({
       text: "Mitosis is cell division.",
     });
@@ -89,7 +89,7 @@ describe("F-02 Gemini SDK prep and base chat prompt", () => {
     expect(ok).toEqual({
       ok: true,
       text: "Mitosis is cell division.",
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
     });
 
     generateContentMock.mockRejectedValueOnce(new Error("network down"));

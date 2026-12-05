@@ -25,6 +25,7 @@ vi.mock("@google/genai", () => ({
 
 import {
   createGeminiClient,
+  DEFAULT_GEMINI_FALLBACK_MODEL,
   DEFAULT_GEMINI_MODEL,
   GEMINI_TIMEOUT_MS,
   generateChatReply,
@@ -37,6 +38,7 @@ describe("F-02 AI client (src/lib/ai/gemini.ts)", () => {
   const env = process.env as Record<string, string | undefined>;
   const savedKey = env.GEMINI_API_KEY;
   const savedModel = env.GEMINI_MODEL;
+  const savedFallback = env.GEMINI_FALLBACK_MODEL;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -46,6 +48,7 @@ describe("F-02 AI client (src/lib/ai/gemini.ts)", () => {
   afterEach(() => {
     env.GEMINI_API_KEY = savedKey;
     env.GEMINI_MODEL = savedModel;
+    env.GEMINI_FALLBACK_MODEL = savedFallback;
   });
 
   it("trims config values and rejects blank API keys", () => {
@@ -54,9 +57,11 @@ describe("F-02 AI client (src/lib/ai/gemini.ts)", () => {
 
     env.GEMINI_API_KEY = "  fake-key-123  ";
     env.GEMINI_MODEL = "   ";
+    env.GEMINI_FALLBACK_MODEL = "   ";
     expect(getGeminiConfig()).toEqual({
       apiKey: "fake-key-123",
       model: DEFAULT_GEMINI_MODEL,
+      fallbackModel: DEFAULT_GEMINI_FALLBACK_MODEL,
     });
   });
 
@@ -152,5 +157,44 @@ describe("F-02 AI client (src/lib/ai/gemini.ts)", () => {
       contents: [{ role: "user", parts: [{ text: "Explain DNA." }] }],
       config: { systemInstruction: "Be brief.", maxOutputTokens: 128 },
     });
+  });
+
+  it("falls back to GEMINI_FALLBACK_MODEL on 429 quota errors for both generate and stream", async () => {
+    env.GEMINI_API_KEY = "key-one";
+    env.GEMINI_MODEL = "gemini-3.5-flash-lite";
+    env.GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
+
+    const quotaErr = Object.assign(new Error("RESOURCE_EXHAUSTED"), {
+      status: 429,
+    });
+    generateContentMock
+      .mockRejectedValueOnce(quotaErr)
+      .mockResolvedValueOnce({ text: "Fallback answer." });
+
+    const genRes = await generateChatReply({
+      systemInstruction: "Be brief.",
+      messages: [{ role: "user", text: "Hi" }],
+    });
+    expect(genRes).toEqual({
+      ok: true,
+      text: "Fallback answer.",
+      model: "gemini-3.1-flash-lite",
+    });
+
+    async function* fallbackStream() {
+      yield { text: "Streamed from fallback" };
+    }
+    generateContentStreamMock
+      .mockRejectedValueOnce(quotaErr)
+      .mockResolvedValueOnce(fallbackStream());
+
+    const chunks: string[] = [];
+    for await (const c of streamChatReply({
+      systemInstruction: "Be brief.",
+      messages: [{ role: "user", text: "Hi" }],
+    })) {
+      chunks.push(c);
+    }
+    expect(chunks.join("")).toBe("Streamed from fallback");
   });
 });

@@ -306,6 +306,36 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.composerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.providerToggle {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.providerBtn {
+  min-height: var(--size-min-target);
+  padding: var(--space-1) var(--space-3);
+  border: var(--size-border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.providerBtnActive {
+  background-color: var(--color-nav-active-bg);
+  color: var(--color-nav-active-text);
+}
+
 .composerError {
   margin: 0;
   font-size: var(--font-size-sm);

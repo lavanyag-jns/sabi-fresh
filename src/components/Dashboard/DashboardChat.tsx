@@ -7,12 +7,19 @@ import { formatPlainCopy } from "@/lib/ai/format";
 import { FormattedMessage } from "./FormattedMessage";
 import styles from "./DashboardShell.module.css";
 
+type ChatProvider = "gemini" | "deepseek";
+
 interface Message {
   id: string;
   role: "user" | "model";
   text: string;
   sourceChecked?: boolean;
 }
+
+const PROVIDER_ENDPOINTS: Record<ChatProvider, string> = {
+  gemini: "/api/chat",
+  deepseek: "/api/chat/deepseek",
+};
 
 const EXAMPLE_QUESTIONS = [
   dashboardContent.exampleOne,
@@ -21,10 +28,11 @@ const EXAMPLE_QUESTIONS = [
 ];
 
 async function readStreamedChat(
+  endpoint: string,
   messages: Message[],
   onChunk: (accumulated: string) => void
 ): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
-  const res = await fetch("/api/chat", {
+  const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -124,20 +132,60 @@ interface ChatComposerProps {
   input: string;
   sending: boolean;
   error: string;
+  provider: ChatProvider;
+  onProviderChange: (next: ChatProvider) => void;
   onInputChange: (value: string) => void;
   onSubmit: (e: FormEvent) => void;
 }
 
+const PROVIDERS: readonly [ChatProvider, string][] = [
+  ["gemini", dashboardContent.providerGemini],
+  ["deepseek", dashboardContent.providerDeepSeek],
+];
+
+function ProviderToggle({ p }: { p: ChatComposerProps }) {
+  return (
+    <div
+      role="group"
+      aria-label={dashboardContent.providerGroupAria}
+      className={styles.providerToggle}
+    >
+      {PROVIDERS.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          className={
+            p.provider === id
+              ? `${styles.providerBtn} ${styles.providerBtnActive}`
+              : styles.providerBtn
+          }
+          aria-pressed={p.provider === id}
+          disabled={p.sending}
+          onClick={() => p.onProviderChange(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function ChatComposer(p: ChatComposerProps) {
+  const btnText = p.sending
+    ? dashboardContent.sendingButton
+    : dashboardContent.sendButton;
   return (
     <form
       className={styles.composer}
       aria-label={dashboardContent.composerFormAria}
       onSubmit={p.onSubmit}
     >
-      <label htmlFor="dashboard-prompt" className={styles.composerLabel}>
-        {dashboardContent.composerLabel}
-      </label>
+      <div className={styles.composerHeader}>
+        <label htmlFor="dashboard-prompt" className={styles.composerLabel}>
+          {dashboardContent.composerLabel}
+        </label>
+        <ProviderToggle p={p} />
+      </div>
       <div role="status" aria-live="polite">
         {p.error ? <p className={styles.composerError}>{p.error}</p> : null}
       </div>
@@ -155,9 +203,7 @@ function ChatComposer(p: ChatComposerProps) {
           className={styles.sendBtn}
           disabled={p.sending || !p.input.trim()}
         >
-          {p.sending
-            ? dashboardContent.sendingButton
-            : dashboardContent.sendButton}
+          {btnText}
         </button>
       </div>
       <p className={styles.composerNote}>{dashboardContent.composerNote}</p>
@@ -165,37 +211,60 @@ function ChatComposer(p: ChatComposerProps) {
   );
 }
 
+function safeStreamChat(
+  endpoint: string,
+  messages: Message[],
+  onChunk: (acc: string) => void
+) {
+  return readStreamedChat(endpoint, messages, onChunk).catch(() => ({
+    ok: false as const,
+    error: dashboardContent.providerError,
+  }));
+}
+
+function buildTurn(prev: Message[], text: string) {
+  const now = Date.now();
+  const next: Message[] = [...prev, { id: `u-${now}`, role: "user", text }];
+  const withReply = (acc: string): Message[] => [
+    ...next,
+    { id: `m-${now + 1}`, role: "model", text: acc, sourceChecked: false },
+  ];
+  return { next, withReply };
+}
+
 function useDashboardChat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [provider, setProvider] = useState<ChatProvider>("gemini");
 
   const sendText = async (raw: string) => {
     const text = raw.trim();
     if (!text || sending) return;
-    const userMsg: Message = { id: `u-${Date.now()}`, role: "user", text };
-    const replyId = `m-${Date.now() + 1}`;
-    const next = [...messages, userMsg];
+    const { next, withReply } = buildTurn(messages, text);
     setMessages(next);
     setInput("");
     setError("");
     setSending(true);
-    const updateReply = (accumulated: string) => {
-      setMessages([
-        ...next,
-        { id: replyId, role: "model", text: accumulated, sourceChecked: false },
-      ]);
-    };
-    const res = await readStreamedChat(next, updateReply).catch(() => ({
-      ok: false as const,
-      error: dashboardContent.providerError,
-    }));
+    const url = PROVIDER_ENDPOINTS[provider];
+    const res = await safeStreamChat(url, next, (a) =>
+      setMessages(withReply(a))
+    );
     setSending(false);
     if (!res.ok) setError(res.error);
   };
 
-  return { messages, input, setInput, sending, error, sendText };
+  return {
+    messages,
+    input,
+    setInput,
+    sending,
+    error,
+    provider,
+    setProvider,
+    sendText,
+  };
 }
 
 export function DashboardChat() {
@@ -223,6 +292,8 @@ export function DashboardChat() {
         input={chat.input}
         sending={chat.sending}
         error={chat.error}
+        provider={chat.provider}
+        onProviderChange={chat.setProvider}
         onInputChange={chat.setInput}
         onSubmit={handleSubmit}
       />

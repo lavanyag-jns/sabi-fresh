@@ -80,6 +80,24 @@ test.describe("Dashboard shell and shared stub", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
 
+    await page.route("**/api/chat/deepseek", async (route) => {
+      await route.fulfill({
+        status: 200,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "X-Sabi-Source-Checked": "false",
+        },
+        body: "# DeepSeek Reply\n\nDeepSeek explains __osmosis__ clearly.",
+      });
+    });
+
+    await page.getByRole("button", { name: "DeepSeek" }).click();
+    await promptInput.fill("What is osmosis?");
+    await sendBtn.click();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "DeepSeek Reply" })
+    ).toBeVisible();
+
     const dashboardAxe = await new AxeBuilder({ page }).analyze();
     expect(dashboardAxe.violations).toEqual([]);
 

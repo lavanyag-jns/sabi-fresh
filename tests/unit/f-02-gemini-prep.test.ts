@@ -26,7 +26,6 @@ vi.mock("@google/genai", () => ({
 }));
 
 import {
-  DEFAULT_GEMINI_FALLBACK_MODEL,
   DEFAULT_GEMINI_MODEL,
   generateChatReply,
   getGeminiConfig,
@@ -59,11 +58,9 @@ describe("F-02 Gemini SDK prep and base chat prompt", () => {
     expect(getGeminiConfig()).toBeNull();
 
     env.GEMINI_API_KEY = "fake-test-key";
-    delete env.GEMINI_FALLBACK_MODEL;
     expect(getGeminiConfig()).toEqual({
       apiKey: "fake-test-key",
       model: DEFAULT_GEMINI_MODEL,
-      fallbackModel: DEFAULT_GEMINI_FALLBACK_MODEL,
     });
 
     env.GEMINI_MODEL = "gemini-2.5-pro";

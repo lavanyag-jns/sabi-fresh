@@ -19,8 +19,13 @@ export const dashboardContent = {
   composerFormAria: "Ask Sabi a question",
   composerLabel: "Ask a question",
   providerGroupAria: "Choose AI model",
+  providerAuto: "Auto",
   providerGemini: "Gemini",
   providerDeepSeek: "DeepSeek",
+  routedGeminiEasy: "Gemini (Easy)",
+  routedDeepSeekComplex: "DeepSeek (Complex)",
+  autoRouteHint:
+    "Auto sends easy questions to Gemini and hard ones to DeepSeek.",
   composerNote: "Answers without sources are marked Not source-checked.",
   sendButton: "Send",
   sendingButton: "Sending...",

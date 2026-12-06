@@ -32,12 +32,41 @@ test.describe("Dashboard shell and shared stub", () => {
     const sendBtn = page.getByRole("button", { name: "Send" });
     await expect(sendBtn).toBeDisabled();
 
-    await page.route("**/api/chat", async (route) => {
+    await expect(
+      page.getByRole("button", { name: "Auto", pressed: true })
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "Auto sends easy questions to Gemini and hard ones to DeepSeek."
+      )
+    ).toBeVisible();
+
+    await page.route("**/api/chat/auto", async (route) => {
+      const payload = route.request().postDataJSON() as {
+        messages: Array<{ text: string }>;
+      };
+      const last = payload.messages[payload.messages.length - 1]?.text ?? "";
+      const isComplex = /derive|prove/i.test(last);
+      if (isComplex) {
+        await route.fulfill({
+          status: 200,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "X-Sabi-Source-Checked": "false",
+            "X-Sabi-Provider": "deepseek",
+            "X-Sabi-Route-Tier": "complex",
+          },
+          body: "# DeepSeek Derivation\n\nDeepSeek derives the __integral__ step by step.",
+        });
+        return;
+      }
       await route.fulfill({
         status: 200,
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           "X-Sabi-Source-Checked": "false",
+          "X-Sabi-Provider": "gemini",
+          "X-Sabi-Route-Tier": "easy",
         },
         body: [
           "# Mitosis Overview",
@@ -73,6 +102,9 @@ test.describe("Dashboard shell and shared stub", () => {
     expect(articleText).not.toContain("*");
     expect(articleText).not.toContain("\u2014");
     await expect(
+      page.getByText("Gemini (Easy)", { exact: true })
+    ).toBeVisible();
+    await expect(
       page.getByText("Not source-checked", { exact: true })
     ).toBeVisible();
     await expect(
@@ -80,22 +112,13 @@ test.describe("Dashboard shell and shared stub", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
 
-    await page.route("**/api/chat/deepseek", async (route) => {
-      await route.fulfill({
-        status: 200,
-        headers: {
-          "Content-Type": "text/plain; charset=utf-8",
-          "X-Sabi-Source-Checked": "false",
-        },
-        body: "# DeepSeek Reply\n\nDeepSeek explains __osmosis__ clearly.",
-      });
-    });
-
-    await page.getByRole("button", { name: "DeepSeek" }).click();
-    await promptInput.fill("What is osmosis?");
+    await promptInput.fill("Derive the integral for work done.");
     await sendBtn.click();
     await expect(
-      page.getByRole("heading", { level: 2, name: "DeepSeek Reply" })
+      page.getByRole("heading", { level: 2, name: "DeepSeek Derivation" })
+    ).toBeVisible();
+    await expect(
+      page.getByText("DeepSeek (Complex)", { exact: true })
     ).toBeVisible();
 
     const dashboardAxe = await new AxeBuilder({ page }).analyze();

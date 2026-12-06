@@ -4,22 +4,14 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { dashboardContent } from "@/content/dashboard";
 import { formatPlainCopy } from "@/lib/ai/format";
+import {
+  readStreamedChat,
+  type ChatMessage,
+  type ChatMode,
+  type StreamMeta,
+} from "./chatStream";
 import { FormattedMessage } from "./FormattedMessage";
 import styles from "./DashboardShell.module.css";
-
-type ChatProvider = "gemini" | "deepseek";
-
-interface Message {
-  id: string;
-  role: "user" | "model";
-  text: string;
-  sourceChecked?: boolean;
-}
-
-const PROVIDER_ENDPOINTS: Record<ChatProvider, string> = {
-  gemini: "/api/chat",
-  deepseek: "/api/chat/deepseek",
-};
 
 const EXAMPLE_QUESTIONS = [
   dashboardContent.exampleOne,
@@ -27,39 +19,24 @@ const EXAMPLE_QUESTIONS = [
   dashboardContent.exampleThree,
 ];
 
-async function readStreamedChat(
-  endpoint: string,
-  messages: Message[],
-  onChunk: (accumulated: string) => void
-): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messages: messages.map(({ role, text }) => ({ role, text })),
-    }),
-  });
-  if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    return { ok: false, error: data.error ?? dashboardContent.providerError };
+const MODES: readonly [ChatMode, string][] = [
+  ["auto", dashboardContent.providerAuto],
+  ["gemini", dashboardContent.providerGemini],
+  ["deepseek", dashboardContent.providerDeepSeek],
+];
+
+function getProviderBadge(msg: ChatMessage): string | null {
+  if (msg.provider === "deepseek") {
+    return msg.tier === "complex"
+      ? dashboardContent.routedDeepSeekComplex
+      : dashboardContent.providerDeepSeek;
   }
-  if (!res.body) {
-    const text = await res.text();
-    onChunk(text);
-    return { ok: true, text };
+  if (msg.provider === "gemini") {
+    return msg.tier === "easy"
+      ? dashboardContent.routedGeminiEasy
+      : dashboardContent.providerGemini;
   }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let accumulated = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    accumulated += decoder.decode(value, { stream: true });
-    onChunk(accumulated);
-  }
-  accumulated += decoder.decode();
-  onChunk(accumulated);
-  return { ok: true, text: accumulated };
+  return null;
 }
 
 function EmptyState({ onPickExample }: { onPickExample: (q: string) => void }) {
@@ -87,14 +64,38 @@ function EmptyState({ onPickExample }: { onPickExample: (q: string) => void }) {
   );
 }
 
-function MessageCard({ msg }: { msg: Message }) {
+function MessageMeta({ msg }: { msg: ChatMessage }) {
   const [copied, setCopied] = useState(false);
+  const providerBadge = getProviderBadge(msg);
   const handleCopy = async () => {
     const plain = formatPlainCopy(msg.text);
     await navigator.clipboard?.writeText(plain).catch(() => undefined);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   };
+  return (
+    <div className={styles.messageMeta}>
+      {providerBadge ? (
+        <span className={styles.badge}>{providerBadge}</span>
+      ) : null}
+      <span className={styles.badge}>
+        {dashboardContent.notSourceCheckedLabel}
+      </span>
+      <Link href="/not-built-yet" className={styles.metaAction}>
+        {dashboardContent.checkWithSourcesBtn}
+      </Link>
+      <button
+        type="button"
+        className={styles.metaAction}
+        onClick={() => void handleCopy()}
+      >
+        {copied ? dashboardContent.copiedBtn : dashboardContent.copyBtn}
+      </button>
+    </div>
+  );
+}
+
+function MessageCard({ msg }: { msg: ChatMessage }) {
   return (
     <article className={styles.messageCard}>
       <p className={styles.messageRole}>
@@ -107,23 +108,7 @@ function MessageCard({ msg }: { msg: Message }) {
       ) : (
         <p className={styles.messageText}>{msg.text}</p>
       )}
-      {msg.role === "model" ? (
-        <div className={styles.messageMeta}>
-          <span className={styles.badge}>
-            {dashboardContent.notSourceCheckedLabel}
-          </span>
-          <Link href="/not-built-yet" className={styles.metaAction}>
-            {dashboardContent.checkWithSourcesBtn}
-          </Link>
-          <button
-            type="button"
-            className={styles.metaAction}
-            onClick={() => void handleCopy()}
-          >
-            {copied ? dashboardContent.copiedBtn : dashboardContent.copyBtn}
-          </button>
-        </div>
-      ) : null}
+      {msg.role === "model" ? <MessageMeta msg={msg} /> : null}
     </article>
   );
 }
@@ -132,36 +117,31 @@ interface ChatComposerProps {
   input: string;
   sending: boolean;
   error: string;
-  provider: ChatProvider;
-  onProviderChange: (next: ChatProvider) => void;
+  mode: ChatMode;
+  onModeChange: (next: ChatMode) => void;
   onInputChange: (value: string) => void;
   onSubmit: (e: FormEvent) => void;
 }
 
-const PROVIDERS: readonly [ChatProvider, string][] = [
-  ["gemini", dashboardContent.providerGemini],
-  ["deepseek", dashboardContent.providerDeepSeek],
-];
-
-function ProviderToggle({ p }: { p: ChatComposerProps }) {
+function ModeToggle({ p }: { p: ChatComposerProps }) {
   return (
     <div
       role="group"
       aria-label={dashboardContent.providerGroupAria}
       className={styles.providerToggle}
     >
-      {PROVIDERS.map(([id, label]) => (
+      {MODES.map(([id, label]) => (
         <button
           key={id}
           type="button"
           className={
-            p.provider === id
+            p.mode === id
               ? `${styles.providerBtn} ${styles.providerBtnActive}`
               : styles.providerBtn
           }
-          aria-pressed={p.provider === id}
+          aria-pressed={p.mode === id}
           disabled={p.sending}
-          onClick={() => p.onProviderChange(id)}
+          onClick={() => p.onModeChange(id)}
         >
           {label}
         </button>
@@ -170,10 +150,36 @@ function ProviderToggle({ p }: { p: ChatComposerProps }) {
   );
 }
 
-function ChatComposer(p: ChatComposerProps) {
+function ComposerInputRow({ p }: { p: ChatComposerProps }) {
   const btnText = p.sending
     ? dashboardContent.sendingButton
     : dashboardContent.sendButton;
+  return (
+    <div className={styles.composerRow}>
+      <input
+        id="dashboard-prompt"
+        type="text"
+        className={styles.composerInput}
+        value={p.input}
+        onChange={(e) => p.onInputChange(e.target.value)}
+        disabled={p.sending}
+      />
+      <button
+        type="submit"
+        className={styles.sendBtn}
+        disabled={p.sending || !p.input.trim()}
+      >
+        {btnText}
+      </button>
+    </div>
+  );
+}
+
+function ChatComposer(p: ChatComposerProps) {
+  const noteText =
+    p.mode === "auto"
+      ? dashboardContent.autoRouteHint
+      : dashboardContent.composerNote;
   return (
     <form
       className={styles.composer}
@@ -184,60 +190,40 @@ function ChatComposer(p: ChatComposerProps) {
         <label htmlFor="dashboard-prompt" className={styles.composerLabel}>
           {dashboardContent.composerLabel}
         </label>
-        <ProviderToggle p={p} />
+        <ModeToggle p={p} />
       </div>
       <div role="status" aria-live="polite">
         {p.error ? <p className={styles.composerError}>{p.error}</p> : null}
       </div>
-      <div className={styles.composerRow}>
-        <input
-          id="dashboard-prompt"
-          type="text"
-          className={styles.composerInput}
-          value={p.input}
-          onChange={(e) => p.onInputChange(e.target.value)}
-          disabled={p.sending}
-        />
-        <button
-          type="submit"
-          className={styles.sendBtn}
-          disabled={p.sending || !p.input.trim()}
-        >
-          {btnText}
-        </button>
-      </div>
-      <p className={styles.composerNote}>{dashboardContent.composerNote}</p>
+      <ComposerInputRow p={p} />
+      <p className={styles.composerNote}>{noteText}</p>
     </form>
   );
 }
 
-function safeStreamChat(
-  endpoint: string,
-  messages: Message[],
-  onChunk: (acc: string) => void
-) {
-  return readStreamedChat(endpoint, messages, onChunk).catch(() => ({
-    ok: false as const,
-    error: dashboardContent.providerError,
-  }));
-}
-
-function buildTurn(prev: Message[], text: string) {
+function buildTurn(prev: ChatMessage[], text: string) {
   const now = Date.now();
-  const next: Message[] = [...prev, { id: `u-${now}`, role: "user", text }];
-  const withReply = (acc: string): Message[] => [
+  const next: ChatMessage[] = [...prev, { id: `u-${now}`, role: "user", text }];
+  const withReply = (acc: string, meta: StreamMeta): ChatMessage[] => [
     ...next,
-    { id: `m-${now + 1}`, role: "model", text: acc, sourceChecked: false },
+    {
+      id: `m-${now + 1}`,
+      role: "model",
+      text: acc,
+      sourceChecked: false,
+      provider: meta.provider,
+      tier: meta.tier,
+    },
   ];
   return { next, withReply };
 }
 
 function useDashboardChat() {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [provider, setProvider] = useState<ChatProvider>("gemini");
+  const [mode, setMode] = useState<ChatMode>("auto");
 
   const sendText = async (raw: string) => {
     const text = raw.trim();
@@ -247,9 +233,8 @@ function useDashboardChat() {
     setInput("");
     setError("");
     setSending(true);
-    const url = PROVIDER_ENDPOINTS[provider];
-    const res = await safeStreamChat(url, next, (a) =>
-      setMessages(withReply(a))
+    const res = await readStreamedChat(mode, next, (a, m) =>
+      setMessages(withReply(a, m))
     );
     setSending(false);
     if (!res.ok) setError(res.error);
@@ -261,8 +246,8 @@ function useDashboardChat() {
     setInput,
     sending,
     error,
-    provider,
-    setProvider,
+    mode,
+    setMode,
     sendText,
   };
 }
@@ -292,8 +277,8 @@ export function DashboardChat() {
         input={chat.input}
         sending={chat.sending}
         error={chat.error}
-        provider={chat.provider}
-        onProviderChange={chat.setProvider}
+        mode={chat.mode}
+        onModeChange={chat.setMode}
         onInputChange={chat.setInput}
         onSubmit={handleSubmit}
       />

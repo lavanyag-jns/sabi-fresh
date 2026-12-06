@@ -2,6 +2,7 @@
 import { GoogleGenAI, type Content } from "@google/genai";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_GEMINI_CLASSIFIER_MODEL = "gemini-3.1-flash-lite";
 export const GEMINI_TIMEOUT_MS = 25_000;
 
 export interface GeminiConfig {
@@ -31,6 +32,13 @@ export function getGeminiConfig(): GeminiConfig | null {
   if (!apiKey) return null;
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
   return { apiKey, model };
+}
+
+export function getGeminiClassifierModel(): string {
+  return (
+    process.env.GEMINI_CLASSIFIER_MODEL?.trim() ||
+    DEFAULT_GEMINI_CLASSIFIER_MODEL
+  );
 }
 
 export function createGeminiClient(): GoogleGenAI {

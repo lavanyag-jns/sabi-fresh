@@ -5,7 +5,10 @@ import { dashboardContent } from "@/content/dashboard";
 import { getDeepSeekConfig, streamDeepSeekReply } from "@/lib/ai/deepseek";
 import { sanitizeChatText } from "@/lib/ai/format";
 import { getGeminiConfig, streamChatReply } from "@/lib/ai/gemini";
-import { resolveRoutedProvider, type RouteDecision } from "@/lib/ai/router";
+import {
+  resolveRoutedProviderAsync,
+  type RouteDecision,
+} from "@/lib/ai/router";
 import { getSessionCookieName, getSessionUser } from "@/lib/auth";
 import { chatRequestSchema, type ChatRequestBody } from "@/lib/chat-schemas";
 import { buildChatSystemPrompt } from "@/lib/prompts/chat-base";
@@ -99,6 +102,7 @@ async function buildAutoStreamResponse(
       "X-Sabi-Source-Checked": "false",
       "X-Sabi-Provider": decision.provider,
       "X-Sabi-Route-Tier": decision.tier,
+      "X-Sabi-Classifier": decision.classifier ?? "heuristic",
     },
   });
 }
@@ -124,7 +128,7 @@ export async function POST(request: Request) {
   const data = await parseChatBody(request);
   if (!data) return jsonError(dashboardContent.invalidMessageError, 400);
 
-  const decision = resolveRoutedProvider(data.messages, {
+  const decision = await resolveRoutedProviderAsync(data.messages, {
     gemini: Boolean(getGeminiConfig()),
     deepseek: Boolean(getDeepSeekConfig()),
   });

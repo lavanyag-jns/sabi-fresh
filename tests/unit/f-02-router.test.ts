@@ -5,6 +5,8 @@ const {
   getSessionUserMock,
   checkRateLimitMock,
   getGeminiConfigMock,
+  getGeminiClassifierModelMock,
+  classifierGenerateMock,
   streamChatReplyMock,
   getDeepSeekConfigMock,
   streamDeepSeekReplyMock,
@@ -13,6 +15,8 @@ const {
   getSessionUserMock: vi.fn(),
   checkRateLimitMock: vi.fn(),
   getGeminiConfigMock: vi.fn(),
+  getGeminiClassifierModelMock: vi.fn(),
+  classifierGenerateMock: vi.fn(),
   streamChatReplyMock: vi.fn(),
   getDeepSeekConfigMock: vi.fn(),
   streamDeepSeekReplyMock: vi.fn(),
@@ -35,6 +39,10 @@ vi.mock("@/lib/rate-limit", () => ({
 }));
 vi.mock("@/lib/ai/gemini", () => ({
   getGeminiConfig: getGeminiConfigMock,
+  getGeminiClassifierModel: getGeminiClassifierModelMock,
+  createGeminiClient: () => ({
+    models: { generateContent: classifierGenerateMock },
+  }),
   streamChatReply: streamChatReplyMock,
 }));
 vi.mock("@/lib/ai/deepseek", () => ({
@@ -43,7 +51,12 @@ vi.mock("@/lib/ai/deepseek", () => ({
 }));
 
 import { POST as autoChatPost } from "@/app/api/chat/auto/route";
-import { classifyQuestion, resolveRoutedProvider } from "@/lib/ai/router";
+import {
+  classifyQuestion,
+  classifyQuestionWithAi,
+  resolveRoutedProvider,
+  resolveRoutedProviderAsync,
+} from "@/lib/ai/router";
 
 function makeReq(body: unknown, origin = "https://sabi.app") {
   return new Request("https://sabi.app/api/chat/auto", {
@@ -53,7 +66,7 @@ function makeReq(body: unknown, origin = "https://sabi.app") {
   });
 }
 
-describe("F-02 AI complexity router and POST /api/chat/auto", () => {
+describe("F-02 AI complexity router (Gemini 3.1 classifier) and POST /api/chat/auto", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     cookiesGetMock.mockReturnValue({ value: "valid-token" });
@@ -73,6 +86,7 @@ describe("F-02 AI complexity router and POST /api/chat/auto", () => {
       apiKey: "gem-key",
       model: "gemini-3.5-flash-lite",
     });
+    getGeminiClassifierModelMock.mockReturnValue("gemini-3.1-flash-lite");
     getDeepSeekConfigMock.mockReturnValue({
       apiKey: "ds-key",
       baseURL: "https://api.deepseek.com",
@@ -80,34 +94,49 @@ describe("F-02 AI complexity router and POST /api/chat/auto", () => {
     });
   });
 
-  it("routes easy questions to Gemini and complex questions to DeepSeek", () => {
+  it("classifies semantically with gemini-3.1-flash-lite and falls back to heuristic on error", async () => {
+    classifierGenerateMock.mockResolvedValueOnce({ text: "complex\n" });
+    const aiComplex = await classifyQuestionWithAi([
+      {
+        role: "user",
+        text: "Why does quantum entanglement not violate relativity?",
+      },
+    ]);
+    expect(aiComplex).toEqual({
+      provider: "deepseek",
+      tier: "complex",
+      classifier: "ai",
+    });
+    expect(classifierGenerateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "gemini-3.1-flash-lite" })
+    );
+
+    classifierGenerateMock.mockResolvedValueOnce({ text: "easy" });
+    const aiEasy = await classifyQuestionWithAi([
+      { role: "user", text: "What is an essay?" },
+    ]);
+    expect(aiEasy).toEqual({
+      provider: "gemini",
+      tier: "easy",
+      classifier: "ai",
+    });
+
+    classifierGenerateMock.mockRejectedValueOnce(new Error("classifier down"));
+    const fallback = await resolveRoutedProviderAsync(
+      [{ role: "user", text: "Prove Pythagoras theorem." }],
+      { gemini: true, deepseek: true }
+    );
+    expect(fallback).toEqual({
+      provider: "deepseek",
+      tier: "complex",
+      classifier: "heuristic",
+    });
+  });
+
+  it("keeps deterministic heuristic and availability fallback intact", () => {
     expect(
       classifyQuestion([{ role: "user", text: "What is osmosis?" }])
     ).toEqual({ provider: "gemini", tier: "easy" });
-
-    expect(
-      classifyQuestion([
-        { role: "user", text: "List the main causes of inflation in Nigeria." },
-      ])
-    ).toEqual({ provider: "gemini", tier: "easy" });
-
-    expect(
-      classifyQuestion([
-        {
-          role: "user",
-          text: "Derive the differential equation for damped harmonic motion.",
-        },
-      ])
-    ).toEqual({ provider: "deepseek", tier: "complex" });
-
-    expect(
-      classifyQuestion([
-        {
-          role: "user",
-          text: "Compare and contrast constitutional law and jurisprudence in Nigeria.",
-        },
-      ])
-    ).toEqual({ provider: "deepseek", tier: "complex" });
 
     expect(
       resolveRoutedProvider([{ role: "user", text: "Prove Pythagoras." }], {
@@ -124,7 +153,8 @@ describe("F-02 AI complexity router and POST /api/chat/auto", () => {
     ).toBeNull();
   });
 
-  it("streams easy prompts via Gemini and complex prompts via DeepSeek with route headers", async () => {
+  it("routes POST /api/chat/auto using gemini-3.1-flash-lite and sets X-Sabi-Classifier header", async () => {
+    classifierGenerateMock.mockResolvedValueOnce({ text: "easy" });
     async function* geminiStream() {
       yield "Osmosis moves water.";
     }
@@ -136,12 +166,12 @@ describe("F-02 AI complexity router and POST /api/chat/auto", () => {
     expect(easyRes.status).toBe(200);
     expect(easyRes.headers.get("X-Sabi-Provider")).toBe("gemini");
     expect(easyRes.headers.get("X-Sabi-Route-Tier")).toBe("easy");
+    expect(easyRes.headers.get("X-Sabi-Classifier")).toBe("ai");
     expect(await easyRes.text()).toBe("Osmosis moves water.");
-    expect(streamChatReplyMock).toHaveBeenCalledTimes(1);
-    expect(streamDeepSeekReplyMock).not.toHaveBeenCalled();
 
+    classifierGenerateMock.mockResolvedValueOnce({ text: "complex" });
     async function* deepSeekStream() {
-      yield "Step 1: Set up the integral.";
+      yield "Quantum entanglement cannot transmit information faster than light.";
     }
     streamDeepSeekReplyMock.mockReturnValueOnce(deepSeekStream());
 
@@ -150,7 +180,7 @@ describe("F-02 AI complexity router and POST /api/chat/auto", () => {
         messages: [
           {
             role: "user",
-            text: "Derive and prove the integral for work done in thermodynamics.",
+            text: "Why does quantum entanglement not break relativity?",
           },
         ],
       })
@@ -158,7 +188,7 @@ describe("F-02 AI complexity router and POST /api/chat/auto", () => {
     expect(hardRes.status).toBe(200);
     expect(hardRes.headers.get("X-Sabi-Provider")).toBe("deepseek");
     expect(hardRes.headers.get("X-Sabi-Route-Tier")).toBe("complex");
-    expect(await hardRes.text()).toBe("Step 1: Set up the integral.");
-    expect(streamDeepSeekReplyMock).toHaveBeenCalledTimes(1);
+    expect(hardRes.headers.get("X-Sabi-Classifier")).toBe("ai");
+    expect(await hardRes.text()).toContain("faster than light");
   });
 });

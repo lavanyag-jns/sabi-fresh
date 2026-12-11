@@ -1,15 +1,18 @@
-// PRD F-02, R18
+// PRD F-02, F-08, R18
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { dashboardContent } from "@/content/dashboard";
 import { getDeepSeekConfig, streamDeepSeekReply } from "@/lib/ai/deepseek";
-import { sanitizeChatText } from "@/lib/ai/format";
 import { getGeminiConfig, streamChatReply } from "@/lib/ai/gemini";
 import {
   resolveRoutedProviderAsync,
   type RouteDecision,
 } from "@/lib/ai/router";
 import { getSessionCookieName, getSessionUser } from "@/lib/auth";
+import {
+  createOrAppendUserTurn,
+  createPersistedSanitizedStream,
+} from "@/lib/chat-history";
 import { chatRequestSchema, type ChatRequestBody } from "@/lib/chat-schemas";
 import { buildChatSystemPrompt } from "@/lib/prompts/chat-base";
 import {
@@ -47,41 +50,10 @@ function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE_HEADERS });
 }
 
-function createSanitizedStream(
-  firstValue: string,
-  gen: AsyncGenerator<string>
-): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder();
-  return new ReadableStream<Uint8Array>({
-    async start(controller) {
-      let buffer = firstValue;
-      const flushLines = () => {
-        const idx = buffer.lastIndexOf("\n");
-        if (idx === -1) return;
-        const ready = buffer.slice(0, idx + 1);
-        buffer = buffer.slice(idx + 1);
-        controller.enqueue(encoder.encode(sanitizeChatText(ready)));
-      };
-      try {
-        flushLines();
-        for await (const chunk of gen) {
-          buffer += chunk;
-          flushLines();
-        }
-        if (buffer) {
-          controller.enqueue(encoder.encode(sanitizeChatText(buffer)));
-        }
-        controller.close();
-      } catch {
-        controller.close();
-      }
-    },
-  });
-}
-
 async function buildAutoStreamResponse(
   data: ChatRequestBody,
-  decision: RouteDecision
+  decision: RouteDecision,
+  conversationId: string
 ) {
   const req = {
     systemInstruction: buildChatSystemPrompt(),
@@ -94,7 +66,12 @@ async function buildAutoStreamResponse(
   const first = await gen.next();
   if (first.done) return jsonError(dashboardContent.providerError, 503);
 
-  return new Response(createSanitizedStream(first.value, gen), {
+  const stream = createPersistedSanitizedStream(first.value, gen, {
+    conversationId,
+    provider: decision.provider,
+    tier: decision.tier,
+  });
+  return new Response(stream, {
     status: 200,
     headers: {
       ...NO_STORE_HEADERS,
@@ -103,6 +80,7 @@ async function buildAutoStreamResponse(
       "X-Sabi-Provider": decision.provider,
       "X-Sabi-Route-Tier": decision.tier,
       "X-Sabi-Classifier": decision.classifier ?? "heuristic",
+      "X-Sabi-Conversation-Id": conversationId,
     },
   });
 }
@@ -134,8 +112,16 @@ export async function POST(request: Request) {
   });
   if (!decision) return jsonError(dashboardContent.providerError, 503);
 
+  const lastUserText = data.messages[data.messages.length - 1].text;
+  const conversationId = await createOrAppendUserTurn({
+    userId,
+    conversationId: data.conversationId,
+    userText: lastUserText,
+  });
+  if (!conversationId) return jsonError(dashboardContent.providerError, 404);
+
   try {
-    return await buildAutoStreamResponse(data, decision);
+    return await buildAutoStreamResponse(data, decision, conversationId);
   } catch {
     return jsonError(dashboardContent.providerError, 503);
   }

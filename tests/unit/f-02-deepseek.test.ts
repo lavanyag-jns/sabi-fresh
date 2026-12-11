@@ -36,6 +36,10 @@ vi.mock("@/lib/rate-limit", () => ({
     "Cache-Control": "no-store",
   }),
 }));
+vi.mock("@/lib/chat-history", async (orig) => {
+  const actual = await orig<typeof import("@/lib/chat-history")>();
+  return { ...actual, createOrAppendUserTurn: vi.fn(async () => "conv-test") };
+});
 
 import { POST as deepseekChatPost } from "@/app/api/chat/deepseek/route";
 import {

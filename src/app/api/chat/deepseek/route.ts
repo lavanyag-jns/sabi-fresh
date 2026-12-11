@@ -1,10 +1,13 @@
-// PRD F-02, R18
+// PRD F-02, F-08, R18
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { dashboardContent } from "@/content/dashboard";
 import { getDeepSeekConfig, streamDeepSeekReply } from "@/lib/ai/deepseek";
-import { sanitizeChatText } from "@/lib/ai/format";
 import { getSessionCookieName, getSessionUser } from "@/lib/auth";
+import {
+  createOrAppendUserTurn,
+  createPersistedSanitizedStream,
+} from "@/lib/chat-history";
 import { chatRequestSchema, type ChatRequestBody } from "@/lib/chat-schemas";
 import { buildChatSystemPrompt } from "@/lib/prompts/chat-base";
 import {
@@ -42,39 +45,10 @@ function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE_HEADERS });
 }
 
-function createSanitizedStream(
-  firstValue: string,
-  gen: AsyncGenerator<string>
-): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder();
-  return new ReadableStream<Uint8Array>({
-    async start(controller) {
-      let buffer = firstValue;
-      const flushLines = () => {
-        const idx = buffer.lastIndexOf("\n");
-        if (idx === -1) return;
-        const ready = buffer.slice(0, idx + 1);
-        buffer = buffer.slice(idx + 1);
-        controller.enqueue(encoder.encode(sanitizeChatText(ready)));
-      };
-      try {
-        flushLines();
-        for await (const chunk of gen) {
-          buffer += chunk;
-          flushLines();
-        }
-        if (buffer) {
-          controller.enqueue(encoder.encode(sanitizeChatText(buffer)));
-        }
-        controller.close();
-      } catch {
-        controller.close();
-      }
-    },
-  });
-}
-
-async function buildDeepSeekStreamResponse(data: ChatRequestBody) {
+async function buildDeepSeekStreamResponse(
+  data: ChatRequestBody,
+  conversationId: string
+) {
   const gen = streamDeepSeekReply({
     systemInstruction: buildChatSystemPrompt(),
     messages: data.messages,
@@ -82,12 +56,18 @@ async function buildDeepSeekStreamResponse(data: ChatRequestBody) {
   const first = await gen.next();
   if (first.done) return jsonError(dashboardContent.providerError, 503);
 
-  return new Response(createSanitizedStream(first.value, gen), {
+  const stream = createPersistedSanitizedStream(first.value, gen, {
+    conversationId,
+    provider: "deepseek",
+  });
+  return new Response(stream, {
     status: 200,
     headers: {
       ...NO_STORE_HEADERS,
       "Content-Type": "text/plain; charset=utf-8",
       "X-Sabi-Source-Checked": "false",
+      "X-Sabi-Provider": "deepseek",
+      "X-Sabi-Conversation-Id": conversationId,
     },
   });
 }
@@ -115,8 +95,16 @@ export async function POST(request: Request) {
   if (!getDeepSeekConfig())
     return jsonError(dashboardContent.providerError, 503);
 
+  const lastUserText = data.messages[data.messages.length - 1].text;
+  const conversationId = await createOrAppendUserTurn({
+    userId,
+    conversationId: data.conversationId,
+    userText: lastUserText,
+  });
+  if (!conversationId) return jsonError(dashboardContent.providerError, 404);
+
   try {
-    return await buildDeepSeekStreamResponse(data);
+    return await buildDeepSeekStreamResponse(data, conversationId);
   } catch {
     return jsonError(dashboardContent.providerError, 503);
   }

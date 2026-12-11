@@ -49,6 +49,10 @@ vi.mock("@/lib/ai/deepseek", () => ({
   getDeepSeekConfig: getDeepSeekConfigMock,
   streamDeepSeekReply: streamDeepSeekReplyMock,
 }));
+vi.mock("@/lib/chat-history", async (orig) => {
+  const actual = await orig<typeof import("@/lib/chat-history")>();
+  return { ...actual, createOrAppendUserTurn: vi.fn(async () => "conv-test") };
+});
 
 import { POST as autoChatPost } from "@/app/api/chat/auto/route";
 import {

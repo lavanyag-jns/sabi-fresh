@@ -37,6 +37,11 @@ vi.mock("@/lib/ai/gemini", () => ({
   streamChatReply: streamChatReplyMock,
 }));
 
+vi.mock("@/lib/chat-history", async (orig) => {
+  const actual = await orig<typeof import("@/lib/chat-history")>();
+  return { ...actual, createOrAppendUserTurn: vi.fn(async () => "conv-test") };
+});
+
 import { POST as chatPost } from "@/app/api/chat/route";
 
 function makeChatReq(body: unknown, origin = "https://sabi.app") {

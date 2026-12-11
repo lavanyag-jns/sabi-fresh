@@ -50,25 +50,47 @@ function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE_HEADERS });
 }
 
-async function buildAutoStreamResponse(
+async function openProviderStream(
   data: ChatRequestBody,
-  decision: RouteDecision,
-  conversationId: string
+  provider: "gemini" | "deepseek"
 ) {
   const req = {
     systemInstruction: buildChatSystemPrompt(),
     messages: data.messages,
   };
   const gen =
-    decision.provider === "deepseek"
-      ? streamDeepSeekReply(req)
-      : streamChatReply(req);
+    provider === "deepseek" ? streamDeepSeekReply(req) : streamChatReply(req);
   const first = await gen.next();
-  if (first.done) return jsonError(dashboardContent.providerError, 503);
+  if (first.done) throw new Error("empty_provider_stream");
+  return { firstValue: first.value, gen, provider };
+}
 
-  const stream = createPersistedSanitizedStream(first.value, gen, {
+async function openWithCrossProviderFallback(
+  data: ChatRequestBody,
+  decision: RouteDecision
+) {
+  try {
+    return await openProviderStream(data, decision.provider);
+  } catch (err) {
+    const alt = decision.provider === "deepseek" ? "gemini" : "deepseek";
+    const altAvailable =
+      alt === "deepseek"
+        ? Boolean(getDeepSeekConfig())
+        : Boolean(getGeminiConfig());
+    if (!altAvailable) throw err;
+    return openProviderStream(data, alt);
+  }
+}
+
+async function buildAutoStreamResponse(
+  data: ChatRequestBody,
+  decision: RouteDecision,
+  conversationId: string
+) {
+  const opened = await openWithCrossProviderFallback(data, decision);
+  const stream = createPersistedSanitizedStream(opened.firstValue, opened.gen, {
     conversationId,
-    provider: decision.provider,
+    provider: opened.provider,
     tier: decision.tier,
   });
   return new Response(stream, {
@@ -77,7 +99,7 @@ async function buildAutoStreamResponse(
       ...NO_STORE_HEADERS,
       "Content-Type": "text/plain; charset=utf-8",
       "X-Sabi-Source-Checked": "false",
-      "X-Sabi-Provider": decision.provider,
+      "X-Sabi-Provider": opened.provider,
       "X-Sabi-Route-Tier": decision.tier,
       "X-Sabi-Classifier": decision.classifier ?? "heuristic",
       "X-Sabi-Conversation-Id": conversationId,

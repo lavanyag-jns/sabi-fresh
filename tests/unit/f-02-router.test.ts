@@ -94,7 +94,7 @@ describe("F-02 AI complexity router (Gemini 3.1 classifier) and POST /api/chat/a
     getDeepSeekConfigMock.mockReturnValue({
       apiKey: "ds-key",
       baseURL: "https://api.deepseek.com",
-      model: "deepseek-chat",
+      model: "deepseek-v4-pro",
     });
   });
 
@@ -194,5 +194,25 @@ describe("F-02 AI complexity router (Gemini 3.1 classifier) and POST /api/chat/a
     expect(hardRes.headers.get("X-Sabi-Route-Tier")).toBe("complex");
     expect(hardRes.headers.get("X-Sabi-Classifier")).toBe("ai");
     expect(await hardRes.text()).toContain("faster than light");
+  });
+
+  it("falls back to the other configured provider instead of returning 503 when primary fails", async () => {
+    classifierGenerateMock.mockResolvedValueOnce({ text: "complex" });
+    streamDeepSeekReplyMock.mockImplementationOnce(async function* () {
+      throw new Error("402 insufficient balance");
+    });
+    async function* geminiFallbackStream() {
+      yield "Gemini backup answered.";
+    }
+    streamChatReplyMock.mockReturnValueOnce(geminiFallbackStream());
+
+    const res = await autoChatPost(
+      makeReq({
+        messages: [{ role: "user", text: "Derive the Schrödinger equation." }],
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("X-Sabi-Provider")).toBe("gemini");
+    expect(await res.text()).toBe("Gemini backup answered.");
   });
 });

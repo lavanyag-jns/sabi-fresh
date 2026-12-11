@@ -4,7 +4,7 @@ import type { ChatCompletionMessageParam } from "openai/resources/chat/completio
 import type { ChatReplyRequest, ChatReplyResult, ChatTurn } from "./gemini";
 
 export const DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com";
-export const DEFAULT_DEEPSEEK_MODEL = "deepseek-chat";
+export const DEFAULT_DEEPSEEK_MODEL = "deepseek-v4-pro";
 export const DEEPSEEK_TIMEOUT_MS = 25_000;
 
 export interface DeepSeekConfig {

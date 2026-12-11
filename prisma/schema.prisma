@@ -78,3 +78,21 @@ model RateLimitEvent {
   @@index([bucketKey, createdAt])
   @@index([expiresAt])
 }
+
+model PaymentEvent {
+  id             String   @id @default(cuid())
+  provider       String   @default("razorpay")
+  eventId        String   @unique
+  eventType      String
+  orderId        String?
+  paymentId      String?
+  userId         String?
+  amountSubunits Int?
+  currency       String?
+  status         String
+  createdAt      DateTime @default(now())
+
+  @@index([paymentId])
+  @@index([orderId])
+  @@index([userId, createdAt])
+}

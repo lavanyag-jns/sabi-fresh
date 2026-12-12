@@ -11,6 +11,7 @@ import {
   type StreamMeta,
 } from "./chatStream";
 import { FormattedMessage } from "./FormattedMessage";
+import { OcrUploader } from "./OcrUploader";
 import styles from "./DashboardShell.module.css";
 
 const EXAMPLE_QUESTIONS = [
@@ -273,6 +274,10 @@ export function DashboardChat() {
           ))}
         </section>
       )}
+      <OcrUploader
+        disabled={chat.sending}
+        onAskSabi={(prompt) => void chat.sendText(prompt)}
+      />
       <ChatComposer
         input={chat.input}
         sending={chat.sending}

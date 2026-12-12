@@ -418,6 +418,45 @@
   gap: var(--space-2);
 }
 
+.ocrList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ocrItem {
+  border: var(--size-border-width) solid var(--color-border);
+  padding: var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ocrItemMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ocrThumb {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border: var(--size-border-width) solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.ocrFileName {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  word-break: break-word;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

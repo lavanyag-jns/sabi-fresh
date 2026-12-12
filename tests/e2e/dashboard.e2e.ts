@@ -121,6 +121,29 @@ test.describe("Dashboard shell and shared stub", () => {
       page.getByText("DeepSeek (Complex)", { exact: true })
     ).toBeVisible();
 
+    const tinyPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    const fileInput = page.locator("#ocr-file-input");
+    await fileInput.setInputFiles({
+      name: "page1.png",
+      mimeType: "image/png",
+      buffer: tinyPng,
+    });
+    await expect(page.getByText("Selected images (1)")).toBeVisible();
+    await fileInput.setInputFiles({
+      name: "page2.png",
+      mimeType: "image/png",
+      buffer: tinyPng,
+    });
+    await expect(page.getByText("Selected images (2)")).toBeVisible();
+    await expect(page.getByText(/page1\.png/)).toBeVisible();
+    await expect(page.getByText(/page2\.png/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Send images" })
+    ).toBeVisible();
+
     const dashboardAxe = await new AxeBuilder({ page }).analyze();
     expect(dashboardAxe.violations).toEqual([]);
 

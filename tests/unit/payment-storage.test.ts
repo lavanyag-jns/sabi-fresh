@@ -57,7 +57,7 @@ describe("PRD §4.1 Security: payment-storage (no card numbers stored)", () => {
   it("never persists any 13-to-19-digit Luhn-valid card number in any saved field", async () => {
     expect(passesLuhn(PUBLISHED_TEST_CARD)).toBe(true);
 
-    const eventId = `evt_luhn_${Date.now()}`;
+    const eventId = `evt_luhn_${Date.now().toString(36)}`;
     eventIds.push(eventId);
 
     const payload = {

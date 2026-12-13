@@ -10,10 +10,18 @@ import {
   previewSubscriptionChange,
 } from "@/lib/payments/subscriptions";
 import {
+  buildRateLimitHeaders,
+  checkRateLimit,
+  FIFTEEN_MIN_MS,
+} from "@/lib/rate-limit";
+import {
   forbiddenOriginResponse,
   isSameOriginRequest,
   NO_STORE_HEADERS,
 } from "@/lib/request-security";
+
+const READ_LIMIT = 60;
+const WRITE_LIMIT = 30;
 
 const subscriptionChangeSchema = z.object({
   targetPlanId: z.enum(["free", "weekly", "monthly"]),
@@ -32,9 +40,24 @@ function jsonResponse(body: Record<string, unknown>, status: number) {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
+async function enforceLimit(bucketKey: string, max: number) {
+  const limit = await checkRateLimit(bucketKey, max, FIFTEEN_MIN_MS);
+  if (limit.ok) return null;
+  return NextResponse.json(
+    { error: "Too many subscription requests. Please wait a minute." },
+    { status: 429, headers: buildRateLimitHeaders(limit) }
+  );
+}
+
 export async function GET() {
   const userId = await getAuthenticatedUserId();
   if (!userId) return jsonResponse({ error: "Authentication required." }, 401);
+
+  const limited = await enforceLimit(
+    `subscriptions:read:${userId}`,
+    READ_LIMIT
+  );
+  if (limited) return limited;
 
   const subscription = await getSubscriptionSnapshot(userId);
   return jsonResponse(
@@ -48,6 +71,12 @@ export async function POST(request: Request) {
 
   const userId = await getAuthenticatedUserId();
   if (!userId) return jsonResponse({ error: "Authentication required." }, 401);
+
+  const limited = await enforceLimit(
+    `subscriptions:write:${userId}`,
+    WRITE_LIMIT
+  );
+  if (limited) return limited;
 
   let raw: unknown;
   try {

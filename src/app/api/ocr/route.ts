@@ -1,18 +1,31 @@
 // PRD F-13
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getSessionCookieName, getSessionUser } from "@/lib/auth";
 import {
   getUserOcrQuota,
   listUserUploadedImages,
   saveAndProcessOcrImage,
 } from "@/lib/ocr/service";
-import { validateOcrMetadata } from "@/lib/ocr/validation";
+import { MAX_OCR_WIDTH, validateOcrMetadata } from "@/lib/ocr/validation";
+import {
+  buildRateLimitHeaders,
+  checkRateLimit,
+  FIFTEEN_MIN_MS,
+} from "@/lib/rate-limit";
 import {
   forbiddenOriginResponse,
   isSameOriginRequest,
   NO_STORE_HEADERS,
 } from "@/lib/request-security";
+
+const OCR_READ_LIMIT = 60;
+
+const ocrDimensionsSchema = z.object({
+  width: z.coerce.number().int().min(1).max(MAX_OCR_WIDTH),
+  height: z.coerce.number().int().min(1).max(20_000),
+});
 
 async function getAuthenticatedUserId(): Promise<string | null> {
   const cookieStore = await cookies();
@@ -33,16 +46,18 @@ async function parseOcrFormData(request: Request) {
     return null;
   }
   const file = form.get("file");
-  const width = Number(form.get("width"));
-  const height = Number(form.get("height"));
-  if (!(file instanceof File)) return null;
+  const dims = ocrDimensionsSchema.safeParse({
+    width: form.get("width"),
+    height: form.get("height"),
+  });
+  if (!(file instanceof File) || !dims.success) return null;
   const bytes = new Uint8Array(await file.arrayBuffer());
   return {
     fileName: file.name || "lecture-note",
     mimeType: file.type,
     sizeBytes: bytes.byteLength,
-    width,
-    height,
+    width: dims.data.width,
+    height: dims.data.height,
     bytes,
   };
 }
@@ -50,6 +65,18 @@ async function parseOcrFormData(request: Request) {
 export async function GET() {
   const userId = await getAuthenticatedUserId();
   if (!userId) return jsonResponse({ error: "Authentication required." }, 401);
+
+  const limit = await checkRateLimit(
+    `ocr:read:${userId}`,
+    OCR_READ_LIMIT,
+    FIFTEEN_MIN_MS
+  );
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Too many requests. Please wait a minute." },
+      { status: 429, headers: buildRateLimitHeaders(limit) }
+    );
+  }
 
   const [quota, images] = await Promise.all([
     getUserOcrQuota(userId),

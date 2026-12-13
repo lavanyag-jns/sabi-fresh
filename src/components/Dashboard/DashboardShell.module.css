@@ -347,15 +347,66 @@
   gap: var(--space-2);
 }
 
+.composerInputWrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border: var(--size-border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
 .composerInput {
   flex: 1;
   min-width: 0;
   min-height: var(--size-min-target);
   padding: var(--space-2) var(--space-3);
-  border: var(--size-border-width) solid var(--color-border);
-  background-color: var(--color-bg);
+  border: 0;
+  background-color: transparent;
   color: var(--color-text);
   font: inherit;
+}
+
+.composerInput:focus {
+  outline: none;
+}
+
+.composerInputWrap:focus-within {
+  outline: 2px solid var(--color-border);
+  outline-offset: 2px;
+}
+
+.micBtn {
+  min-width: var(--size-min-target);
+  min-height: var(--size-min-target);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-left: var(--size-border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.micBtn:hover:not(:disabled),
+.micBtnActive {
+  background-color: var(--color-action-bg);
+  color: var(--color-action-text);
+}
+
+.micBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.micTimer {
+  font-variant-numeric: tabular-nums;
 }
 
 .sendBtn {

@@ -12,6 +12,7 @@ import {
 } from "./chatStream";
 import { FormattedMessage } from "./FormattedMessage";
 import { OcrUploader } from "./OcrUploader";
+import { VoiceMicButton } from "./VoiceMicButton";
 import styles from "./DashboardShell.module.css";
 
 const EXAMPLE_QUESTIONS = [
@@ -121,6 +122,7 @@ interface ChatComposerProps {
   mode: ChatMode;
   onModeChange: (next: ChatMode) => void;
   onInputChange: (value: string) => void;
+  onVoiceError: (message: string) => void;
   onSubmit: (e: FormEvent) => void;
 }
 
@@ -155,16 +157,27 @@ function ComposerInputRow({ p }: { p: ChatComposerProps }) {
   const btnText = p.sending
     ? dashboardContent.sendingButton
     : dashboardContent.sendButton;
+  const handleTranscript = (text: string) => {
+    const base = p.input.trim();
+    p.onInputChange(base ? `${base} ${text}` : text);
+  };
   return (
     <div className={styles.composerRow}>
-      <input
-        id="dashboard-prompt"
-        type="text"
-        className={styles.composerInput}
-        value={p.input}
-        onChange={(e) => p.onInputChange(e.target.value)}
-        disabled={p.sending}
-      />
+      <div className={styles.composerInputWrap}>
+        <input
+          id="dashboard-prompt"
+          type="text"
+          className={styles.composerInput}
+          value={p.input}
+          onChange={(e) => p.onInputChange(e.target.value)}
+          disabled={p.sending}
+        />
+        <VoiceMicButton
+          disabled={p.sending}
+          onTranscript={handleTranscript}
+          onError={p.onVoiceError}
+        />
+      </div>
       <button
         type="submit"
         className={styles.sendBtn}
@@ -247,6 +260,7 @@ function useDashboardChat() {
     setInput,
     sending,
     error,
+    setError,
     mode,
     setMode,
     sendText,
@@ -285,6 +299,7 @@ export function DashboardChat() {
         mode={chat.mode}
         onModeChange={chat.setMode}
         onInputChange={chat.setInput}
+        onVoiceError={chat.setError}
         onSubmit={handleSubmit}
       />
     </>

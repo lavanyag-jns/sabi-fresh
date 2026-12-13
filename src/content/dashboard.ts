@@ -58,4 +58,11 @@ export const dashboardContent = {
   ocrUploadError: "Could not read that image right now. Please try again.",
   ocrNoTextError: "Sabi could not read text from this image.",
   ocrAskPromptPrefix: "Explain these lecture notes simply:\n\n",
+  voiceStartAria: "Record voice question",
+  voiceStopAria: "Stop voice recording",
+  voiceTranscribingAria: "Transcribing voice",
+  voiceUnsupportedError: "Voice recording is not supported in this browser.",
+  voicePermissionError: "Please allow microphone access to record.",
+  voiceEmptyError: "Recording is empty. Please speak and try again.",
+  voiceFailedError: "Could not transcribe right now. Please try again.",
 };

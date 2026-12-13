@@ -4,6 +4,15 @@ import { createGeminiClient, getGeminiConfig } from "@/lib/ai/gemini";
 export const MAX_VOICE_SECONDS = 60;
 export const MAX_VOICE_BYTES = Math.round(1.5 * 1024 * 1024);
 export const MIN_VOICE_BYTES = 100;
+export const FREE_DAILY_VOICE_LIMIT = 2;
+export const PAID_DAILY_VOICE_LIMIT = 30;
+export const VOICE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function getDailyVoiceLimitForPlan(planId: string): number {
+  return planId === "weekly" || planId === "monthly"
+    ? PAID_DAILY_VOICE_LIMIT
+    : FREE_DAILY_VOICE_LIMIT;
+}
 
 export const ALLOWED_AUDIO_MIME_TYPES = [
   "audio/webm",

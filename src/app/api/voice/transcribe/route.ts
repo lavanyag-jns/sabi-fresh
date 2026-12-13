@@ -1,23 +1,20 @@
-// PRD F-02
+// PRD F-02, F-11
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionCookieName, getSessionUser } from "@/lib/auth";
-import {
-  buildRateLimitHeaders,
-  checkRateLimit,
-  FIFTEEN_MIN_MS,
-} from "@/lib/rate-limit";
+import { getSubscriptionState } from "@/lib/payments/subscriptions";
+import { buildRateLimitHeaders, checkRateLimit } from "@/lib/rate-limit";
 import {
   forbiddenOriginResponse,
   isSameOriginRequest,
   NO_STORE_HEADERS,
 } from "@/lib/request-security";
 import {
+  getDailyVoiceLimitForPlan,
   transcribeAudioWithGemini,
   validateVoiceRecording,
+  VOICE_WINDOW_MS,
 } from "@/lib/voice/transcribe";
-
-const VOICE_RATE_LIMIT = 20;
 
 async function getAuthenticatedUserId(): Promise<string | null> {
   const cookieStore = await cookies();
@@ -59,22 +56,46 @@ function transcribeErrorResponse(
   );
 }
 
+async function enforceDailyVoiceQuota(userId: string) {
+  const sub = await getSubscriptionState(userId);
+  const dailyLimit = getDailyVoiceLimitForPlan(sub.planId);
+  const limit = await checkRateLimit(
+    `voice:daily:user:${userId}`,
+    dailyLimit,
+    VOICE_WINDOW_MS
+  );
+  if (!limit.ok) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        {
+          error: "Daily voice limit reached. Try again in 24 hours.",
+          quota: {
+            planId: sub.planId,
+            used: dailyLimit,
+            limit: dailyLimit,
+            remaining: 0,
+          },
+        },
+        { status: 429, headers: buildRateLimitHeaders(limit) }
+      ),
+    };
+  }
+  return {
+    ok: true as const,
+    quota: {
+      planId: sub.planId,
+      used: dailyLimit - limit.remaining,
+      limit: dailyLimit,
+      remaining: limit.remaining,
+    },
+  };
+}
+
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return forbiddenOriginResponse();
   const userId = await getAuthenticatedUserId();
   if (!userId) return jsonResponse({ error: "Please log in first." }, 401);
-
-  const limit = await checkRateLimit(
-    `voice:user:${userId}`,
-    VOICE_RATE_LIMIT,
-    FIFTEEN_MIN_MS
-  );
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: "Too many voice recordings right now. Please wait a minute." },
-      { status: 429, headers: buildRateLimitHeaders(limit) }
-    );
-  }
 
   const parsed = await parseVoiceForm(request);
   if (!parsed) return transcribeErrorResponse("empty");
@@ -82,7 +103,10 @@ export async function POST(request: Request) {
   const valid = validateVoiceRecording(parsed);
   if (!valid.ok) return jsonResponse({ error: valid.error }, 400);
 
+  const quotaCheck = await enforceDailyVoiceQuota(userId);
+  if (!quotaCheck.ok) return quotaCheck.response;
+
   const result = await transcribeAudioWithGemini(parsed.bytes, valid.mimeType);
   if (!result.ok) return transcribeErrorResponse(result.reason);
-  return jsonResponse({ text: result.text }, 200);
+  return jsonResponse({ text: result.text, quota: quotaCheck.quota }, 200);
 }

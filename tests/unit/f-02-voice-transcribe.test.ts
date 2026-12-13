@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const {
   cookiesGetMock,
   getSessionUserMock,
+  getSubscriptionStateMock,
   checkRateLimitMock,
   getGeminiConfigMock,
   generateContentMock,
 } = vi.hoisted(() => ({
   cookiesGetMock: vi.fn(),
   getSessionUserMock: vi.fn(),
+  getSubscriptionStateMock: vi.fn(),
   checkRateLimitMock: vi.fn(),
   getGeminiConfigMock: vi.fn(),
   generateContentMock: vi.fn(),
@@ -21,11 +23,13 @@ vi.mock("@/lib/auth", () => ({
   getSessionCookieName: () => "sabi_session",
   getSessionUser: getSessionUserMock,
 }));
+vi.mock("@/lib/payments/subscriptions", () => ({
+  getSubscriptionState: getSubscriptionStateMock,
+}));
 vi.mock("@/lib/rate-limit", () => ({
-  FIFTEEN_MIN_MS: 900_000,
   checkRateLimit: checkRateLimitMock,
   buildRateLimitHeaders: () => ({
-    "Retry-After": "60",
+    "Retry-After": "86400",
     "Cache-Control": "no-store",
   }),
 }));
@@ -38,9 +42,13 @@ vi.mock("@/lib/ai/gemini", () => ({
 
 import { POST as transcribePost } from "@/app/api/voice/transcribe/route";
 import {
+  FREE_DAILY_VOICE_LIMIT,
+  getDailyVoiceLimitForPlan,
   MAX_VOICE_BYTES,
   MAX_VOICE_SECONDS,
+  PAID_DAILY_VOICE_LIMIT,
   validateVoiceRecording,
+  VOICE_WINDOW_MS,
 } from "@/lib/voice/transcribe";
 
 function makeVoiceReq(
@@ -70,10 +78,18 @@ describe("F-02 Server-side voice transcription (POST /api/voice/transcribe)", ()
       contact: "student@uni.ng",
       contactType: "email",
     });
+    getSubscriptionStateMock.mockResolvedValue({
+      planId: "free",
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      scheduledPlanId: null,
+      creditBalanceSubunits: 0,
+    });
     checkRateLimitMock.mockResolvedValue({
       ok: true,
-      limit: 20,
-      remaining: 19,
+      limit: FREE_DAILY_VOICE_LIMIT,
+      remaining: 1,
       retryAfterSeconds: 0,
       resetEpochSeconds: 9999999999,
     });
@@ -152,6 +168,55 @@ describe("F-02 Server-side voice transcription (POST /api/voice/transcribe)", ()
     expect(okRes.status).toBe(200);
     expect(await okRes.json()).toEqual({
       text: "Explain osmosis for a 100 level biology student.",
+      quota: { planId: "free", used: 1, limit: 2, remaining: 1 },
+    });
+    expect(checkRateLimitMock).toHaveBeenCalledWith(
+      "voice:daily:user:user-1",
+      FREE_DAILY_VOICE_LIMIT,
+      VOICE_WINDOW_MS
+    );
+
+    // Free user hits 2/day limit -> 429
+    checkRateLimitMock.mockResolvedValueOnce({
+      ok: false,
+      limit: FREE_DAILY_VOICE_LIMIT,
+      remaining: 0,
+      retryAfterSeconds: 86400,
+      resetEpochSeconds: 9999999999,
+    });
+    const limitedRes = await transcribePost(makeVoiceReq(validBytes, 5));
+    expect(limitedRes.status).toBe(429);
+
+    // Paid user gets 30/day limit
+    expect(getDailyVoiceLimitForPlan("free")).toBe(2);
+    expect(getDailyVoiceLimitForPlan("weekly")).toBe(30);
+    expect(getDailyVoiceLimitForPlan("monthly")).toBe(30);
+    getSubscriptionStateMock.mockResolvedValueOnce({
+      planId: "monthly",
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: new Date(Date.now() + 86_400_000),
+      cancelAtPeriodEnd: false,
+      scheduledPlanId: null,
+      creditBalanceSubunits: 0,
+    });
+    checkRateLimitMock.mockResolvedValueOnce({
+      ok: true,
+      limit: PAID_DAILY_VOICE_LIMIT,
+      remaining: 29,
+      retryAfterSeconds: 0,
+      resetEpochSeconds: 9999999999,
+    });
+    generateContentMock.mockResolvedValueOnce({ text: "Paid user question." });
+    const paidRes = await transcribePost(makeVoiceReq(validBytes, 6));
+    expect(paidRes.status).toBe(200);
+    expect(checkRateLimitMock).toHaveBeenLastCalledWith(
+      "voice:daily:user:user-1",
+      PAID_DAILY_VOICE_LIMIT,
+      VOICE_WINDOW_MS
+    );
+    expect(await paidRes.json()).toEqual({
+      text: "Paid user question.",
+      quota: { planId: "monthly", used: 1, limit: 30, remaining: 29 },
     });
     expect(generateContentMock).toHaveBeenCalledWith(
       expect.objectContaining({
